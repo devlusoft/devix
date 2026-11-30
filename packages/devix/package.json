@@ -24,6 +24,10 @@
     "lib/*.tsx"
   ],
   "exports": {
+    ".": {
+      "types": "./lib/wake.tsx",
+      "solid": "./lib/wake.tsx"
+    },
     "./vite": {
       "types": "./dist/vite.d.ts",
       "default": "./dist/vite.js"

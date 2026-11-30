@@ -1,8 +1,11 @@
+import { Wake } from '@devlusoft/devix'
+import { GreetButton } from './components/greet-button'
+
 export default function App() {
   return (
     <>
       <h1>Hola devix</h1>
-      <button onClick={() => console.log('hola')}>Saludar</button>
+      <Wake when="load"><GreetButton/></Wake>
     </>
   )
 }

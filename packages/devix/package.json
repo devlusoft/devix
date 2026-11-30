@@ -45,7 +45,8 @@
     "node": ">=22.18"
   },
   "dependencies": {
-    "@solidjs/vite-plugin": "3.0.1"
+    "@solidjs/vite-plugin": "3.0.1",
+    "magic-string": "1.4.5"
   },
   "peerDependencies": {
     "solid-js": "2.0.4",

@@ -9,7 +9,7 @@ const DOCUMENT = 'app/document.tsx'
 const ENTRY_FILES = ['entry-server.tsx', 'entry-client.tsx']
 const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url))
 
-export default function devix(): Plugin[] {
+export function devix(): Plugin[] {
   const start: StartOptions = {}
   let root = process.cwd()
 

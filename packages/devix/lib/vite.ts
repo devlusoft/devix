@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { WAKE_MODULE } from './wake-children'
 import { rewriteWakeChildren } from './wake-rewrite'
+import { wakeChunks } from './wake-chunks'
 
 const APP = 'app/app.tsx'
 const DOCUMENT = 'app/document.tsx'
@@ -49,6 +50,7 @@ export function devix(): Plugin[] {
         },
       },
     },
+    wakeChunks(),
     ...solid({
       start,
       ssr: true,

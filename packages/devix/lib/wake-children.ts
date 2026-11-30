@@ -20,6 +20,7 @@ export interface WakeChild {
   exportName: string
   importStart: number
   importEnd: number
+  wakeNameEnd: number
 }
 
 function importedName(specifier: ImportSpecifier): string | undefined {
@@ -79,6 +80,7 @@ export function findWakeChildren(code: string, id: string): WakeChild[] {
         exportName,
         importStart: binding.declaration.start,
         importEnd: binding.declaration.end,
+        wakeNameEnd: name.end,
       })
     },
   }).visit(parsed.program)

@@ -18,10 +18,18 @@ interface WakeProps {
   children: JSX.Element
 }
 
+interface InjectedModule {
+  devixComponent?: { moduleUrl?: string }
+  devixExport?: string
+}
+
 export function Wake(props: WakeProps): JSX.Element {
   const id = createUniqueId()
   const boot = useContext(WakeBootContext)
   const bootstrap = boot.claimBootstrap()
+
+  const injected = props as WakeProps & InjectedModule
+  const moduleUrl = injected.devixComponent?.moduleUrl
 
   useHead({
     tag: 'script',
@@ -32,7 +40,10 @@ export function Wake(props: WakeProps): JSX.Element {
   })
 
   return (
-    <devix-wake data-id={id} style="display:contents">
+    <devix-wake data-id={id}
+                data-src={moduleUrl}
+                data-export={injected.devixExport}
+                style="display:contents">
       {bootstrap && <HydrationScript/>}
       <Hydration id={id}>{props.children}</Hydration>
     </devix-wake>

@@ -13,6 +13,10 @@ function lazyDeclaration(child: WakeChild): string {
   return `const ${child.component} = __devixLazy(() => import(${JSON.stringify(child.specifier)})${options})`
 }
 
+function moduleProps(child: WakeChild): string {
+  return ` devixComponent={${child.component}} devixExport=${JSON.stringify(child.exportName)}`
+}
+
 export function rewriteWakeChildren(code: string, id: string): RewrittenModule | null {
   const children = findWakeChildren(code, id)
   if (!children.length) return null
@@ -20,6 +24,7 @@ export function rewriteWakeChildren(code: string, id: string): RewrittenModule |
   const source = new MagicString(code)
   for (const child of children) {
     source.overwrite(child.importStart, child.importEnd, lazyDeclaration(child))
+    source.appendLeft(child.wakeNameEnd, moduleProps(child))
   }
   source.prepend(LAZY_IMPORT)
 

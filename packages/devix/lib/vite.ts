@@ -1,6 +1,6 @@
 import solid, { type StartOptions } from '@solidjs/vite-plugin'
 import { copyFileSync, mkdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { WAKE_MODULE } from './wake-children'
@@ -13,6 +13,10 @@ const WAKE_BOOT = 'lib/wake-boot.tsx'
 const ENTRY_FILES = ['entry-server.tsx', 'entry-client.tsx']
 const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url))
 const JSX_MODULE = /\.[jt]sx(?:$|\?)/
+
+function toModuleKey(root: string, file: string): string {
+  return relative(root, file).split(sep).join('/')
+}
 
 export function devix(): Plugin[] {
   const start: StartOptions = {}
@@ -45,8 +49,12 @@ export function devix(): Plugin[] {
           id: { include: JSX_MODULE, exclude: /\/node_modules\// },
           code: WAKE_MODULE,
         },
-        handler(code, id) {
-          return rewriteWakeChildren(code, id)
+        async handler(code, id) {
+          return rewriteWakeChildren(code, id, async (specifier) => {
+            const resolved = await this.resolve(specifier, id)
+            if (!resolved) throw new Error(`devix: cannot resolve ${specifier} from ${id}`)
+            return toModuleKey(root, resolved.id)
+          })
         },
       },
     },

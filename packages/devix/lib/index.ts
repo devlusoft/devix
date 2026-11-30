@@ -24,8 +24,10 @@ export default function devix(): Plugin[] {
         for (const file of ENTRY_FILES) {
           copyFileSync(join(PACKAGE_ROOT, 'lib', file), join(entries, file))
         }
-        start.entryServer = join(entries, 'entry-server.tsx')
-        start.entryClient = join(entries, 'entry-client.tsx')
+        start.entries = {
+          server: join(entries, 'entry-server.tsx'),
+          client: join(entries, 'entry-client.tsx'),
+        }
       },
       resolveId(source) {
         if (source === 'virtual:devix/app') return join(root, APP)

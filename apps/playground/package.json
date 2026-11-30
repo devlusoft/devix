@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@devlusoft/devix": "workspace:*",
-    "@solidjs/web": "2.0.0-rc.16",
-    "solid-js": "2.0.0-rc.16"
+    "@solidjs/web": "2.0.4",
+    "solid-js": "2.0.4"
   },
   "devDependencies": {
     "typescript": "5.9.3",

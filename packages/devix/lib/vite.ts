@@ -8,6 +8,7 @@ import { rewriteWakeChildren } from './wake-rewrite'
 
 const APP = 'app/app.tsx'
 const DOCUMENT = 'app/document.tsx'
+const WAKE_BOOT = 'lib/wake-boot.tsx'
 const ENTRY_FILES = ['entry-server.tsx', 'entry-client.tsx']
 const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url))
 const JSX_MODULE = /\.[jt]sx(?:$|\?)/
@@ -35,6 +36,7 @@ export function devix(): Plugin[] {
       resolveId(source) {
         if (source === 'virtual:devix/app') return join(root, APP)
         if (source === 'virtual:devix/document') return join(root, DOCUMENT)
+        if (source === 'virtual:devix/wake-boot') return join(PACKAGE_ROOT, WAKE_BOOT)
         return null
       },
       transform: {

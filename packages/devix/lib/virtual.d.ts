@@ -1,5 +1,5 @@
 /// <reference types="@solidjs/web" />
-/// <reference types="@solidjs/vite-plugin/virtual-solid-manifest" />
+/// <reference types="@solidjs/vite-plugin/virtual-modules" />
 
 declare module 'virtual:devix/app' {
   const App: () => JSX.Element

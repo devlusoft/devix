@@ -15,7 +15,7 @@ npm install -D vite
 Registra el plugin en tu vite.config.ts
 
 ```js
-import devix from '@devlusoft/devix'
+import { devix } from '@devlusoft/devix/vite'
 import { defineConfig } from 'vite'
 
 export default defineConfig({

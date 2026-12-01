@@ -13,7 +13,12 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "virtual:devix/wake-boot": [
+        "./lib/wake-boot.tsx"
+      ]
+    }
   },
   "include": [
     "./lib/**/*"

@@ -25,8 +25,12 @@
   ],
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "types": "./lib/wake.tsx",
+      "solid": "./lib/wake.tsx"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
     },
     "./package.json": "./package.json"
   },
@@ -41,7 +45,8 @@
     "node": ">=22.18"
   },
   "dependencies": {
-    "@solidjs/vite-plugin": "3.0.1"
+    "@solidjs/vite-plugin": "3.0.1",
+    "magic-string": "1.4.5"
   },
   "peerDependencies": {
     "solid-js": "2.0.4",

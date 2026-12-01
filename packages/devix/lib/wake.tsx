@@ -26,6 +26,7 @@ interface InjectedModule {
 export function Wake(props: WakeProps): JSX.Element {
   const id = createUniqueId()
   const boot = useContext(WakeBootContext)
+  if (!boot) throw new Error('devix: Wake must render inside the devix document')
   const bootstrap = boot.claimBootstrap()
 
   const injected = props as WakeProps & InjectedModule

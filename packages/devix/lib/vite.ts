@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
-import { WAKE_MODULE } from './wake-children'
+import { WAKE_MODULE, formatInvalidWakeChild } from './wake-children'
 import { rewriteWakeChildren } from './wake-rewrite'
 import { wakeChunks } from './wake-chunks'
 
@@ -50,11 +50,13 @@ export function devix(): Plugin[] {
           code: WAKE_MODULE,
         },
         async handler(code, id) {
-          return rewriteWakeChildren(code, id, async (specifier) => {
+          const result = await rewriteWakeChildren(code, id, async (specifier) => {
             const resolved = await this.resolve(specifier, id)
             if (!resolved) throw new Error(`devix: cannot resolve ${specifier} from ${id}`)
             return toModuleKey(root, resolved.id)
           })
+          if (!result.ok) return this.error(formatInvalidWakeChild(code, id, result.error))
+          return result.value
         },
       },
     },

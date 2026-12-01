@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
-import { findWakeChildren } from './wake-children'
+import { findWakeChildren, formatInvalidWakeChild } from './wake-children'
 
 const APP_DIR = 'app'
 const JSX_FILE = /\.[jt]sx$/
@@ -10,10 +10,6 @@ function appSourceFiles(appDir: string): string[] {
   return readdirSync(appDir, { recursive: true, encoding: 'utf8' })
     .filter((file) => JSX_FILE.test(file))
     .map((file) => join(appDir, file))
-}
-
-function wakeSpecifiers(file: string): string[] {
-  return findWakeChildren(readFileSync(file, 'utf8'), file).map((child) => child.specifier)
 }
 
 export function wakeChunks(): Plugin {
@@ -26,8 +22,10 @@ export function wakeChunks(): Plugin {
       const ids = new Set<string>()
 
       for (const file of appSourceFiles(appDir)) {
-        for (const specifier of wakeSpecifiers(file)) {
-          const resolved = await this.resolve(specifier, file)
+        const code = readFileSync(file, 'utf8')
+        for (const result of findWakeChildren(code, file)) {
+          if (!result.ok) return this.error(formatInvalidWakeChild(code, file, result.error))
+          const resolved = await this.resolve(result.value.specifier, file)
           if (resolved) ids.add(resolved.id)
         }
       }

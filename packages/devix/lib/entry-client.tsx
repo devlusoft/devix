@@ -45,8 +45,15 @@ async function hydrateWakes(): Promise<void> {
   const elements = [...document.querySelectorAll<HTMLElement>('devix-wake')]
   const results = await Promise.allSettled(elements.map(prepareWake))
   for (const result of results) {
-    if (result.status === 'rejected') console.error(result.reason)
-    else hydratePreparedWake(result.value)
+    if (result.status === 'rejected') {
+      console.error(result.reason)
+      continue
+    }
+    try {
+      hydratePreparedWake(result.value)
+    } catch (error: unknown) {
+      console.error(error)
+    }
   }
 }
 

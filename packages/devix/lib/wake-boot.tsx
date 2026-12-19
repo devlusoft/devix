@@ -5,6 +5,8 @@ export interface WakeBoot {
   claimBootstrap: () => boolean
 }
 
+export type WokenProps = Record<string, unknown>
+
 export const WakeBootContext = createContext<WakeBoot>()
 
 export function createWakeBoot(clientEntry: string): WakeBoot {
@@ -17,4 +19,8 @@ export function createWakeBoot(clientEntry: string): WakeBoot {
       return true
     },
   }
+}
+
+export function wakePropsKey(id: string): string {
+  return `devix:${id}`
 }

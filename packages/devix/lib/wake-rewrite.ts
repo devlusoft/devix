@@ -20,7 +20,7 @@ function lazyDeclaration(child: WakeChild, moduleKey: string): string {
 }
 
 function moduleProps(child: WakeChild): string {
-  return ` devixComponent={${child.component}} devixExport=${JSON.stringify(child.exportName)}`
+  return ` devixComponent={${child.component}} devixExport=${JSON.stringify(child.exportName)} devixProps={${child.props}}`
 }
 
 export async function rewriteWakeChildren(
@@ -36,10 +36,15 @@ export async function rewriteWakeChildren(
   if (!children.length) return { ok: true, value: null }
 
   const source = new MagicString(code)
+  const lazyImports = new Map<number, WakeChild>()
   for (const child of children) {
+    lazyImports.set(child.importStart, child)
+    source.remove(child.start, child.end)
+    source.appendLeft(child.wakeNameEnd, moduleProps(child))
+  }
+  for (const child of lazyImports.values()) {
     const moduleKey = await resolveModuleKey(child.specifier)
     source.overwrite(child.importStart, child.importEnd, lazyDeclaration(child, moduleKey))
-    source.appendLeft(child.wakeNameEnd, moduleProps(child))
   }
   source.prepend(LAZY_IMPORT)
 

@@ -1,6 +1,6 @@
-import { Hydration, createUniqueId, useContext } from 'solid-js'
-import { HydrationScript, useHead } from '@solidjs/web'
-import { WakeBootContext } from './wake-boot'
+import { Hydration, createUniqueId, useContext, type Component } from 'solid-js'
+import { HydrationScript, getHydrationWriter, useHead } from '@solidjs/web'
+import { WakeBootContext, wakePropsKey, type WokenProps } from './wake-boot'
 import type { JSX } from '@solidjs/web/jsx-runtime'
 
 declare module '@solidjs/web/jsx-runtime' {
@@ -18,9 +18,10 @@ interface WakeProps {
   children: JSX.Element
 }
 
-interface InjectedModule {
-  devixComponent?: { moduleUrl?: string }
-  devixExport?: string
+interface InjectedChild {
+  devixComponent?: Component<WokenProps> & { moduleUrl?: string }
+  devixExport: string
+  devixProps?: WokenProps
 }
 
 export function Wake(props: WakeProps): JSX.Element {
@@ -29,8 +30,15 @@ export function Wake(props: WakeProps): JSX.Element {
   if (!boot) throw new Error('devix: Wake must render inside the devix document')
   const bootstrap = boot.claimBootstrap()
 
-  const injected = props as WakeProps & InjectedModule
-  const moduleUrl = injected.devixComponent?.moduleUrl
+  const injected = props as WakeProps & InjectedChild
+  const Woken = injected.devixComponent
+  const wokenProps = injected.devixProps
+  if (!Woken || !wokenProps) {
+    throw new Error('devix: Wake was not rewritten by the devix Vite plugin. Import Wake directly from "@devlusoft/devix" in the file that renders it')
+  }
+  if (!getHydrationWriter()?.write(wakePropsKey(id), wokenProps)) {
+    throw new Error('devix: Wake could not send its props to the client')
+  }
 
   useHead({
     tag: 'script',
@@ -42,11 +50,11 @@ export function Wake(props: WakeProps): JSX.Element {
 
   return (
     <devix-wake data-id={id}
-                data-src={moduleUrl}
+                data-src={Woken.moduleUrl}
                 data-export={injected.devixExport}
                 style="display:contents">
       {bootstrap && <HydrationScript/>}
-      <Hydration id={id}>{props.children}</Hydration>
+      <Hydration id={id}><Woken {...wokenProps}/></Hydration>
     </devix-wake>
   )
 }

@@ -1,4 +1,5 @@
 import { Visitor, parseSync } from 'vite'
+import { decodeHTMLStrict } from 'entities/decode'
 
 export const WAKE_MODULE = '@devlusoft/devix'
 const RELATIVE_SPECIFIER = /^\.{1,2}\//
@@ -76,7 +77,7 @@ function propEntry(code: string, attribute: JSXAttributeItem): string {
   if (!value) return `${key}: true`
   switch (value.type) {
     case 'Literal':
-      return `${key}: ${JSON.stringify(value.value)}`
+      return `${key}: ${JSON.stringify(decodeHTMLStrict(value.value))}`
     case 'JSXExpressionContainer':
       return `${key}: (${code.slice(value.expression.start, value.expression.end)})`
     default:

@@ -1,6 +1,6 @@
 import { Hydration, createUniqueId, useContext, type Component } from 'solid-js'
 import { HydrationScript, getHydrationWriter, useHead } from '@solidjs/web'
-import { WakeBootContext, wakePropsKey, type WokenProps } from './wake-boot'
+import { WakeBootContext, wakeBoundaryHydrationId, wakePropsKey, type WokenProps } from './wake-boot'
 import type { JSX } from '@solidjs/web/jsx-runtime'
 
 declare module '@solidjs/web/jsx-runtime' {
@@ -54,7 +54,7 @@ export function Wake(props: WakeProps): JSX.Element {
                 data-export={injected.devixExport}
                 style="display:contents">
       {bootstrap && <HydrationScript/>}
-      <Hydration id={id}><Woken {...wokenProps}/></Hydration>
+      <Hydration id={wakeBoundaryHydrationId(id)}><Woken {...wokenProps}/></Hydration>
     </devix-wake>
   )
 }

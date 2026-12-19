@@ -1,4 +1,5 @@
-import { createContext } from 'solid-js'
+import { Errored, createContext } from 'solid-js'
+import type { JSX } from '@solidjs/web/jsx-runtime'
 
 export interface WakeBoot {
   clientEntry: string
@@ -23,4 +24,17 @@ export function createWakeBoot(clientEntry: string): WakeBoot {
 
 export function wakePropsKey(id: string): string {
   return `devix:${id}`
+}
+
+function logWakeError(error: () => unknown): null {
+  console.error(error())
+  return null
+}
+
+export function WakeBoundary(props: { children: JSX.Element }): JSX.Element {
+  return <Errored fallback={logWakeError}>{props.children}</Errored>
+}
+
+export function wakeBoundaryHydrationId(id: string): string {
+  return `${id}0`
 }

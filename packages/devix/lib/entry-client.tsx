@@ -4,13 +4,6 @@ import { WakeBoundary, wakePropsKey, type WokenProps } from 'virtual:devix/wake-
 
 type WakeModule = Partial<Record<string, Component<WokenProps>>>
 
-interface PreparedWake {
-  element: HTMLElement
-  id: string
-  component: Component<WokenProps>
-  props: WokenProps
-}
-
 function takeWokenProps(id: string): WokenProps {
   const taken = takeHydrationValue<WokenProps>(wakePropsKey(id))
   if (taken?.status !== 'resolved') throw new Error(`devix: Wake ${id} has no props from the server`)
@@ -24,25 +17,17 @@ async function loadWokenComponent(src: string, exportName: string): Promise<Comp
   return component
 }
 
-async function prepareWake(element: HTMLElement): Promise<PreparedWake> {
+async function wakeUp(element: HTMLElement): Promise<void> {
   const { id, src, export: exportName } = element.dataset
   if (!id || !src || !exportName) throw new Error('devix: <devix-wake> is missing data-id, data-src or data-export')
 
   const props = takeWokenProps(id)
-  const component = await loadWokenComponent(src, exportName)
-  return { element, id, component, props }
-}
-
-function hydratePreparedWake({ element, id, component: WokenComponent, props }: PreparedWake): void {
+  const WokenComponent = await loadWokenComponent(src, exportName)
   hydrate(() => (
     <WakeBoundary>
       <WokenComponent {...props}/>
     </WakeBoundary>
   ), element, { renderId: id })
-}
-
-async function wakeUp(element: HTMLElement): Promise<void> {
-  hydratePreparedWake(await prepareWake(element))
 }
 
 for (const element of document.querySelectorAll<HTMLElement>('devix-wake')) {

@@ -1,6 +1,7 @@
 import { Hydration, createUniqueId, useContext, type Component } from 'solid-js'
-import { HydrationScript, getHydrationWriter, useHead } from '@solidjs/web'
+import { HydrationScript, getHydrationWriter, useHead, type HeadTag } from '@solidjs/web'
 import { WakeBootContext, wakeBoundaryHydrationId, wakePropsKey, type WokenProps } from './wake-boot'
+import type { WakeAssets } from './wake-assets'
 import type { JSX } from '@solidjs/web/jsx-runtime'
 
 declare module '@solidjs/web/jsx-runtime' {
@@ -19,9 +20,18 @@ interface WakeProps {
 }
 
 interface InjectedChild {
-  devixComponent?: Component<WokenProps> & { moduleUrl?: string }
+  devixComponent?: Component<WokenProps>
+  devixModuleKey?: string
   devixExport: string
   devixProps?: WokenProps
+}
+
+function wakeHeadTags(clientEntry: string, assets: WakeAssets): HeadTag[] {
+  return [
+    ...assets.styles.map((href): HeadTag => ({ tag: 'link', props: { rel: 'stylesheet', href } })),
+    { tag: 'script', props: { type: 'module', src: clientEntry } },
+    ...[assets.src, ...assets.modulePreloads].map((href): HeadTag => ({ tag: 'link', props: { rel: 'modulepreload', href } })),
+  ]
 }
 
 export function Wake(props: WakeProps): JSX.Element {
@@ -32,25 +42,21 @@ export function Wake(props: WakeProps): JSX.Element {
 
   const injected = props as WakeProps & InjectedChild
   const Woken = injected.devixComponent
+  const moduleKey = injected.devixModuleKey
   const wokenProps = injected.devixProps
-  if (!Woken || !wokenProps) {
+  if (!Woken || !moduleKey || !wokenProps) {
     throw new Error('devix: Wake was not rewritten by the devix Vite plugin. Import Wake directly from "@devlusoft/devix" in the file that renders it')
   }
   if (!getHydrationWriter()?.write(wakePropsKey(id), wokenProps)) {
     throw new Error('devix: Wake could not send its props to the client')
   }
 
-  useHead({
-    tag: 'script',
-    props: {
-      type: 'module',
-      src: boot.clientEntry,
-    },
-  })
+  const assets = boot.assetsOf(moduleKey)
+  useHead(wakeHeadTags(boot.clientEntry, assets))
 
   return (
     <devix-wake data-id={id}
-                data-src={Woken.moduleUrl}
+                data-src={assets.src}
                 data-export={injected.devixExport}
                 style="display:contents">
       {bootstrap && <HydrationScript/>}

@@ -41,20 +41,10 @@ function hydratePreparedWake({ element, id, component: WokenComponent, props }: 
   ), element, { renderId: id })
 }
 
-async function hydrateWakes(): Promise<void> {
-  const elements = [...document.querySelectorAll<HTMLElement>('devix-wake')]
-  const results = await Promise.allSettled(elements.map(prepareWake))
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      console.error(result.reason)
-      continue
-    }
-    try {
-      hydratePreparedWake(result.value)
-    } catch (error: unknown) {
-      console.error(error)
-    }
-  }
+async function wakeUp(element: HTMLElement): Promise<void> {
+  hydratePreparedWake(await prepareWake(element))
 }
 
-void hydrateWakes()
+for (const element of document.querySelectorAll<HTMLElement>('devix-wake')) {
+  wakeUp(element).catch((error: unknown) => console.error(error))
+}

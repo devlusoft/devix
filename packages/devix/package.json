@@ -21,7 +21,8 @@
   ],
   "files": [
     "dist",
-    "lib/*.tsx"
+    "lib/*.tsx",
+    "lib/wake-assets.ts"
   ],
   "exports": {
     ".": {

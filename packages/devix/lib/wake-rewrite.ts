@@ -19,8 +19,25 @@ function lazyDeclaration(child: WakeChild, moduleKey: string): string {
   return `const ${child.component} = __devixLazy(() => import(${JSON.stringify(child.specifier)}), ${options}, ${JSON.stringify(moduleKey)})`
 }
 
-function moduleProps(child: WakeChild): string {
-  return ` devixComponent={${child.component}} devixExport=${JSON.stringify(child.exportName)} devixProps={${child.props}}`
+function moduleProps(child: WakeChild, moduleKey: string): string {
+  return ` devixComponent={${child.component}} devixModuleKey=${JSON.stringify(moduleKey)} devixExport=${JSON.stringify(child.exportName)} devixProps={${child.props}}`
+}
+
+interface KeyedWakeChild {
+  child: WakeChild
+  moduleKey: string
+}
+
+function keyWakeChildren(children: WakeChild[], resolveModuleKey: ResolveModuleKey): Promise<KeyedWakeChild[]> {
+  const moduleKeys = new Map<string, Promise<string>>()
+  return Promise.all(children.map(async (child) => {
+    let moduleKey = moduleKeys.get(child.specifier)
+    if (!moduleKey) {
+      moduleKey = resolveModuleKey(child.specifier)
+      moduleKeys.set(child.specifier, moduleKey)
+    }
+    return { child, moduleKey: await moduleKey }
+  }))
 }
 
 export async function rewriteWakeChildren(
@@ -36,14 +53,14 @@ export async function rewriteWakeChildren(
   if (!children.length) return { ok: true, value: null }
 
   const source = new MagicString(code)
-  const lazyImports = new Map<number, WakeChild>()
-  for (const child of children) {
-    lazyImports.set(child.importStart, child)
+  const lazyImports = new Map<number, KeyedWakeChild>()
+  for (const keyed of await keyWakeChildren(children, resolveModuleKey)) {
+    const { child, moduleKey } = keyed
+    lazyImports.set(child.importStart, keyed)
     source.remove(child.start, child.end)
-    source.appendLeft(child.wakeNameEnd, moduleProps(child))
+    source.appendLeft(child.wakeNameEnd, moduleProps(child, moduleKey))
   }
-  for (const child of lazyImports.values()) {
-    const moduleKey = await resolveModuleKey(child.specifier)
+  for (const { child, moduleKey } of lazyImports.values()) {
     source.overwrite(child.importStart, child.importEnd, lazyDeclaration(child, moduleKey))
   }
   source.prepend(LAZY_IMPORT)

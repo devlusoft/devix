@@ -39,7 +39,3 @@ function logWakeError(error: () => unknown): null {
 export function WakeBoundary(props: { children: JSX.Element }): JSX.Element {
   return <Errored fallback={logWakeError}>{props.children}</Errored>
 }
-
-export function wakeBoundaryHydrationId(id: string): string {
-  return `${id}0`
-}

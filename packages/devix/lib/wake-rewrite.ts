@@ -1,8 +1,6 @@
 import MagicString, { type SourceMap } from 'magic-string'
 import { findWakeChildren, type InvalidWakeChild, type WakeChild } from './wake-children'
 
-const LAZY_IMPORT = 'import { lazy as __devixLazy } from \'solid-js\'\n'
-
 export interface RewrittenModule {
   code: string
   map: SourceMap
@@ -12,11 +10,6 @@ export type ResolveModuleKey = (specifier: string) => Promise<string>
 export type RewriteResult = { ok: true; value: RewrittenModule | null } | {
   ok: false;
   error: InvalidWakeChild
-}
-
-function lazyDeclaration(child: WakeChild, moduleKey: string): string {
-  const options = child.exportName === 'default' ? '{}' : `{ export: ${JSON.stringify(child.exportName)} }`
-  return `const ${child.component} = __devixLazy(() => import(${JSON.stringify(child.specifier)}), ${options}, ${JSON.stringify(moduleKey)})`
 }
 
 function moduleProps(child: WakeChild, moduleKey: string): string {
@@ -53,17 +46,10 @@ export async function rewriteWakeChildren(
   if (!children.length) return { ok: true, value: null }
 
   const source = new MagicString(code)
-  const lazyImports = new Map<number, KeyedWakeChild>()
-  for (const keyed of await keyWakeChildren(children, resolveModuleKey)) {
-    const { child, moduleKey } = keyed
-    lazyImports.set(child.importStart, keyed)
+  for (const { child, moduleKey } of await keyWakeChildren(children, resolveModuleKey)) {
     source.remove(child.start, child.end)
     source.appendLeft(child.wakeNameEnd, moduleProps(child, moduleKey))
   }
-  for (const { child, moduleKey } of lazyImports.values()) {
-    source.overwrite(child.importStart, child.importEnd, lazyDeclaration(child, moduleKey))
-  }
-  source.prepend(LAZY_IMPORT)
 
   return {
     ok: true,

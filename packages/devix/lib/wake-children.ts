@@ -25,8 +25,6 @@ export interface WakeChild {
   specifier: string
   exportName: string
   props: string
-  importStart: number
-  importEnd: number
   wakeNameEnd: number
 }
 
@@ -127,8 +125,6 @@ function classifyWakeChild(code: string, wake: JSXElement, bindings: Map<string,
       specifier,
       exportName,
       props: propsObject(code, child.openingElement.attributes),
-      importStart: binding.declaration.start,
-      importEnd: binding.declaration.end,
       wakeNameEnd: wake.openingElement.name.end,
     },
   }

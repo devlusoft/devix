@@ -1,14 +1,17 @@
 import { Visitor, parseSync } from 'vite'
+import { decodeHTMLStrict } from 'entities/decode'
 
 export const WAKE_MODULE = '@devlusoft/devix'
 const RELATIVE_SPECIFIER = /^\.{1,2}\//
-const EXPECTED_FORM = 'Wake expects exactly one component imported from a relative file, such as <Wake when="load"><GreetButton /></Wake> with import { GreetButton } from "./greet-button"'
+const EXPECTED_FORM = 'Wake expects exactly one component imported from a relative file, without children, such as <Wake when="load"><Counter label="Apples" start={3} /></Wake> with import { Counter } from "./counter"'
 
 type Program = ReturnType<typeof parseSync>['program']
 type ImportDeclaration = Extract<Program['body'][number], { type: 'ImportDeclaration' }>
 type ImportSpecifier = ImportDeclaration['specifiers'][number]
 type VisitorHandlers = NonNullable<ConstructorParameters<typeof Visitor>[0]>
 type JSXElement = Parameters<NonNullable<VisitorHandlers['JSXElement']>>[0]
+
+type JSXAttributeItem = JSXElement['openingElement']['attributes'][number]
 
 interface ImportBinding {
   declaration: ImportDeclaration
@@ -21,8 +24,7 @@ export interface WakeChild {
   component: string
   specifier: string
   exportName: string
-  importStart: number
-  importEnd: number
+  props: string
   wakeNameEnd: number
 }
 
@@ -63,7 +65,29 @@ function invalid(position: number, problem: string): WakeChildResult {
   return { ok: false, error: { position, message: `${problem}. ${EXPECTED_FORM}` } }
 }
 
-function classifyWakeChild(wake: JSXElement, bindings: Map<string, ImportBinding>): WakeChildResult {
+function propEntry(code: string, attribute: JSXAttributeItem): string {
+  if (attribute.type === 'JSXSpreadAttribute') {
+    return `...(${code.slice(attribute.argument.start, attribute.argument.end)})`
+  }
+
+  const key = JSON.stringify(code.slice(attribute.name.start, attribute.name.end))
+  const value = attribute.value
+  if (!value) return `${key}: true`
+  switch (value.type) {
+    case 'Literal':
+      return `${key}: ${JSON.stringify(decodeHTMLStrict(value.value))}`
+    case 'JSXExpressionContainer':
+      return `${key}: (${code.slice(value.expression.start, value.expression.end)})`
+    default:
+      return `${key}: (${code.slice(value.start, value.end)})`
+  }
+}
+
+function propsObject(code: string, attributes: JSXAttributeItem[]): string {
+  return `{ ${attributes.map((attribute) => propEntry(code, attribute)).join(', ')} }`
+}
+
+function classifyWakeChild(code: string, wake: JSXElement, bindings: Map<string, ImportBinding>): WakeChildResult {
   const children = wake.children.filter((child) => child.type !== 'JSXText' || child.value.trim() !== '')
   const [child] = children
   if (children.length !== 1 || !child) return invalid(wake.start, `Wake has ${children.length} children`)
@@ -73,8 +97,9 @@ function classifyWakeChild(wake: JSXElement, bindings: Map<string, ImportBinding
   const childName = child.openingElement.name
   if (childName.type !== 'JSXIdentifier') return invalid(child.start, 'Wake wraps a member or namespaced tag')
   if (/^[a-z]/.test(childName.name)) return invalid(child.start, `Wake wraps the HTML element <${childName.name}>`)
-  if (child.openingElement.attributes.length || child.children.length) {
-    return invalid(child.start, `<${childName.name}> receives props or children, which Wake does not support yet`)
+  const childrenProp = child.openingElement.attributes.some((attribute) => attribute.type === 'JSXAttribute' && attribute.name.type === 'JSXIdentifier' && attribute.name.name === 'children')
+  if (child.children.length || childrenProp) {
+    return invalid(child.start, `<${childName.name}> receives children, which Wake does not support yet`)
   }
 
   const binding = bindings.get(childName.name)
@@ -99,8 +124,7 @@ function classifyWakeChild(wake: JSXElement, bindings: Map<string, ImportBinding
       component: childName.name,
       specifier,
       exportName,
-      importStart: binding.declaration.start,
-      importEnd: binding.declaration.end,
+      props: propsObject(code, child.openingElement.attributes),
       wakeNameEnd: wake.openingElement.name.end,
     },
   }
@@ -117,7 +141,7 @@ export function findWakeChildren(code: string, id: string): WakeChildResult[] {
     JSXElement(node) {
       const name = node.openingElement.name
       if (name.type !== 'JSXIdentifier' || bindings.get(name.name)?.declaration.source.value !== WAKE_MODULE) return
-      results.push(classifyWakeChild(node, bindings))
+      results.push(classifyWakeChild(code, node, bindings))
     },
   }).visit(parsed.program)
 

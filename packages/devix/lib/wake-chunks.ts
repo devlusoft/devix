@@ -1,15 +1,17 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
-import { findWakeChildren, formatInvalidWakeChild } from './wake-children'
+import { WAKE_MODULE, findWakeChildren, formatInvalidWakeChild } from './wake-children'
 
-const APP_DIR = 'app'
 const JSX_FILE = /\.[jt]sx$/
+const SKIPPED_DIRECTORY = /^(?:node_modules|\..*)$/
 
-function appSourceFiles(appDir: string): string[] {
-  return readdirSync(appDir, { recursive: true, encoding: 'utf8' })
-    .filter((file) => JSX_FILE.test(file))
-    .map((file) => join(appDir, file))
+function jsxSourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) return SKIPPED_DIRECTORY.test(entry.name) ? [] : jsxSourceFiles(path)
+    return entry.isFile() && JSX_FILE.test(entry.name) ? [path] : []
+  })
 }
 
 export function wakeChunks(): Plugin {
@@ -18,15 +20,22 @@ export function wakeChunks(): Plugin {
     apply: 'build',
     applyToEnvironment: (environment) => environment.config.consumer === 'client',
     async buildStart() {
-      const appDir = join(this.environment.config.root, APP_DIR)
       const ids = new Set<string>()
 
-      for (const file of appSourceFiles(appDir)) {
+      for (const file of jsxSourceFiles(this.environment.config.root)) {
         const code = readFileSync(file, 'utf8')
+        if (!code.includes(WAKE_MODULE)) continue
         for (const result of findWakeChildren(code, file)) {
           if (!result.ok) return this.error(formatInvalidWakeChild(code, file, result.error))
-          const resolved = await this.resolve(result.value.specifier, file)
-          if (resolved) ids.add(resolved.id)
+          const child = result.value
+          const resolved = await this.resolve(child.specifier, file)
+          if (!resolved) {
+            return this.error(formatInvalidWakeChild(code, file, {
+              position: child.start,
+              message: `cannot resolve ${child.specifier}`,
+            }))
+          }
+          ids.add(resolved.id)
         }
       }
 
@@ -36,4 +45,3 @@ export function wakeChunks(): Plugin {
     },
   }
 }
-

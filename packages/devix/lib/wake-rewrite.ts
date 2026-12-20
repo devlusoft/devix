@@ -1,8 +1,6 @@
 import MagicString, { type SourceMap } from 'magic-string'
 import { findWakeChildren, type InvalidWakeChild, type WakeChild } from './wake-children'
 
-const LAZY_IMPORT = 'import { lazy as __devixLazy } from \'solid-js\'\n'
-
 export interface RewrittenModule {
   code: string
   map: SourceMap
@@ -14,13 +12,25 @@ export type RewriteResult = { ok: true; value: RewrittenModule | null } | {
   error: InvalidWakeChild
 }
 
-function lazyDeclaration(child: WakeChild, moduleKey: string): string {
-  const options = child.exportName === 'default' ? '{}' : `{ export: ${JSON.stringify(child.exportName)} }`
-  return `const ${child.component} = __devixLazy(() => import(${JSON.stringify(child.specifier)}), ${options}, ${JSON.stringify(moduleKey)})`
+function moduleProps(child: WakeChild, moduleKey: string): string {
+  return ` devixComponent={${child.component}} devixModuleKey=${JSON.stringify(moduleKey)} devixExport=${JSON.stringify(child.exportName)} devixProps={${child.props}}`
 }
 
-function moduleProps(child: WakeChild): string {
-  return ` devixComponent={${child.component}} devixExport=${JSON.stringify(child.exportName)}`
+interface KeyedWakeChild {
+  child: WakeChild
+  moduleKey: string
+}
+
+function keyWakeChildren(children: WakeChild[], resolveModuleKey: ResolveModuleKey): Promise<KeyedWakeChild[]> {
+  const moduleKeys = new Map<string, Promise<string>>()
+  return Promise.all(children.map(async (child) => {
+    let moduleKey = moduleKeys.get(child.specifier)
+    if (!moduleKey) {
+      moduleKey = resolveModuleKey(child.specifier)
+      moduleKeys.set(child.specifier, moduleKey)
+    }
+    return { child, moduleKey: await moduleKey }
+  }))
 }
 
 export async function rewriteWakeChildren(
@@ -36,12 +46,10 @@ export async function rewriteWakeChildren(
   if (!children.length) return { ok: true, value: null }
 
   const source = new MagicString(code)
-  for (const child of children) {
-    const moduleKey = await resolveModuleKey(child.specifier)
-    source.overwrite(child.importStart, child.importEnd, lazyDeclaration(child, moduleKey))
-    source.appendLeft(child.wakeNameEnd, moduleProps(child))
+  for (const { child, moduleKey } of await keyWakeChildren(children, resolveModuleKey)) {
+    source.remove(child.start, child.end)
+    source.appendLeft(child.wakeNameEnd, moduleProps(child, moduleKey))
   }
-  source.prepend(LAZY_IMPORT)
 
   return {
     ok: true,

@@ -6,7 +6,7 @@ import App from 'virtual:devix/app'
 import { WakeBootContext, createWakeBoot } from 'virtual:devix/wake-boot'
 
 export function render(request: Request, context: { clientEntry: string }) {
-  const boot = createWakeBoot(context.clientEntry)
+  const boot = createWakeBoot(context.clientEntry, manifest)
 
   return renderToStream(
     () => (

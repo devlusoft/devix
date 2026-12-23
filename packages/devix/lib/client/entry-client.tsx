@@ -1,6 +1,6 @@
 import type { Component } from 'solid-js'
 import { hydrate, takeHydrationValue } from '@solidjs/web'
-import { WakeBoundary, wakePropsKey, type WokenProps } from 'virtual:devix/wake-boot'
+import { WakeBoundary, wakePropsKey, type WokenProps } from 'virtual:devix/wake-boundary'
 
 type WakeModule = Partial<Record<string, Component<WokenProps>>>
 
@@ -11,7 +11,7 @@ function takeWokenProps(id: string): WokenProps {
 }
 
 async function loadWokenComponent(src: string, exportName: string): Promise<Component<WokenProps>> {
-  const module: WakeModule = await import(/* @vite-ignore */ src)
+  const module: WakeModule = await import(/* @vite-ignore */ src) as WakeModule
   const component = module[exportName]
   if (!component) throw new Error(`devix: ${src} does not export ${exportName}`)
   return component

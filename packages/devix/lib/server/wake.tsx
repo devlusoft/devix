@@ -1,6 +1,7 @@
 import { Hydration, createUniqueId, useContext, type Component } from 'solid-js'
 import { HydrationScript, getHydrationWriter, useHead, type HeadTag } from '@solidjs/web'
-import { WakeBootContext, WakeBoundary, wakePropsKey, type WokenProps } from './wake-boot'
+import { WakeBootContext } from './wake-boot'
+import { WakeBoundary, wakePropsKey, type WokenProps } from '../shared/wake-boundary'
 import type { WakeAssets } from './wake-assets'
 import type { JSX } from '@solidjs/web/jsx-runtime'
 

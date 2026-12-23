@@ -21,17 +21,18 @@
   ],
   "files": [
     "dist",
-    "lib/*.tsx",
-    "lib/wake-assets.ts"
+    "lib/client",
+    "lib/server",
+    "lib/shared"
   ],
   "exports": {
     ".": {
-      "types": "./lib/wake.tsx",
-      "solid": "./lib/wake.tsx"
+      "types": "./lib/server/wake.tsx",
+      "solid": "./lib/server/wake.tsx"
     },
     "./vite": {
-      "types": "./dist/vite.d.ts",
-      "default": "./dist/vite.js"
+      "types": "./dist/vite/plugin.d.ts",
+      "default": "./dist/vite/plugin.js"
     },
     "./package.json": "./package.json"
   },

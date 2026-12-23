@@ -8,10 +8,13 @@
   "scripts": {
     "build": "pnpm --filter @devlusoft/devix build",
     "dev": "pnpm --filter playground dev",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "lint": "oxlint"
   },
   "devDependencies": {
-    "@changesets/cli": "2.31.0"
+    "@changesets/cli": "2.31.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000"
   },
   "engines": {
     "node": ">=22.18"

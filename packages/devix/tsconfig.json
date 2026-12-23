@@ -14,9 +14,13 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "types": ["node"],
     "paths": {
       "virtual:devix/wake-boot": [
-        "./lib/wake-boot.tsx"
+        "./lib/server/wake-boot.ts"
+      ],
+      "virtual:devix/wake-boundary": [
+        "./lib/shared/wake-boundary.tsx"
       ]
     }
   },

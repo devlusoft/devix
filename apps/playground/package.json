@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "dev": "devix dev",
+    "build": "devix build",
+    "start": "devix start",
     "typecheck": "tsc --noEmit",
     "test:browser": "playwright test"
   },

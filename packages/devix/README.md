@@ -1,37 +1,71 @@
 # devix
 
-Plugin de Vite sobre Solid 2. `devix()` activa el modo `start` de `@solidjs/vite-plugin` con SSR: el servidor de desarrollo de Vite sirve la app renderizada en el servidor, y en el navegador solo se hidratan los componentes envueltos en `<Wake>`.
+Framework sobre Solid 2 y Vite. La app se renderiza en el servidor, y en el navegador solo se hidratan los componentes envueltos en `<Wake>`.
 
 ## Instalación
 
 ```bash
-npm install -D @devlusoft/devix
-npm install solid-js @solidjs/web
+npm install @devlusoft/devix solid-js @solidjs/web
 npm install -D vite
 ```
 
+devix va en `dependencies` porque `devix start` lo usa en producción.
+
 ## Uso
 
-Registra el plugin en tu vite.config.ts
+Agrega los comandos a tu `package.json`:
 
-```js
-import { devix } from '@devlusoft/devix/vite'
-import { defineConfig } from 'vite'
+```json
+{
+  "type": "module",
+  "scripts": {
+    "dev": "devix dev",
+    "build": "devix build",
+    "start": "devix start"
+  }
+}
+```
+
+| Comando       | Qué hace                                           |
+| ------------- | -------------------------------------------------- |
+| `devix dev`   | Levanta el servidor de desarrollo y muestra su URL |
+| `devix build` | Genera `dist/client` y `dist/server`               |
+| `devix start` | Sirve ese build con Node, sin Vite                 |
+
+`devix build` no revisa tipos. Hazlo con `tsc --noEmit` en un script aparte.
+
+Agrega `dist` y `.devix` a tu `.gitignore`: devix genera las dos carpetas.
+
+## Configuración
+
+`devix.config.ts` es opcional:
+
+```ts
+import { defineConfig } from '@devlusoft/devix/config'
 
 export default defineConfig({
-  plugins: [devix()],
+  devServer: { port: 4000 },
+  vite: {},
 })
 ```
 
-Y levanta el servidor de desarrollo:
+- `devServer.port` es el puerto de `devix dev`. Sin configurarlo vale 3000. Si está ocupado, usa el siguiente libre.
+- `vite` acepta opciones de Vite, incluidos plugins. No admite `root`, `configFile`, `build.outDir`, `server.port` ni `server.host`, porque devix los controla.
 
-```bash
-npx vite
-```
+Node carga este archivo directamente: sus imports relativos llevan extensión (`./plugin.ts`) y no admite `enum` ni los alias de `tsconfig.json`. `devix dev` lo lee al arrancar: reinícialo después de cambiarlo.
+
+`devix start` no lee `devix.config.ts`. El puerto y la dirección salen del entorno:
+
+| Variable | `devix dev`                     | `devix start`                 |
+| -------- | ------------------------------- | ----------------------------- |
+| `PORT`   | Gana sobre `devServer.port`     | Sin definirla, vale 3000      |
+| `HOST`   | Sin definirla, vale `localhost` | Sin definirla, vale `0.0.0.0` |
+
+Al recibir `SIGTERM`, `devix start` termina las peticiones en curso y sale. Si pasan 10 segundos, sale con código 1.
 
 ## Convenciones
 
-El plugin busca la app en dos archivos:
+devix busca la app en dos archivos:
 
 ```
 app/

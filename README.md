@@ -4,10 +4,10 @@ Este monorepo contiene los paquetes oficiales del framework **devix** y su ecosi
 
 ## Paquetes
 
-| Paquete                                   | Descripción                                                                |
-| ----------------------------------------- | -------------------------------------------------------------------------- |
-| [`@devlusoft/devix`](./packages/devix)    | Plugin de Vite sobre Solid 2 - activa el modo `start` con SSR              |
-| [`create-devix`](./packages/create-devix) | Scaffolder oficial para crear nuevos proyectos devix (`npm create devix`). |
+| Paquete                                   | Descripción                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------ |
+| [`@devlusoft/devix`](./packages/devix)    | Framework sobre Solid 2 y Vite, con `devix dev`, `devix build` y `devix start` |
+| [`create-devix`](./packages/create-devix) | Scaffolder oficial para crear nuevos proyectos devix (`npm create devix`).     |
 
 ## Desarrollo
 

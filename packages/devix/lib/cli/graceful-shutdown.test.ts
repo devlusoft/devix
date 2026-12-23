@@ -1,7 +1,7 @@
 import { once } from 'node:events'
 import { type Server, type ServerResponse, createServer } from 'node:http'
 import { type AddressInfo, connect } from 'node:net'
-import { expect, onTestFinished, test } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { createGracefulShutdown } from './graceful-shutdown'
 
 async function listen(server: Server): Promise<string> {
@@ -74,5 +74,27 @@ test('delivers a response that is still being sent', async () => {
   const drained = shutdown()
 
   expect((await received.arrayBuffer()).byteLength).toBe(body.length)
+  expect(await drained).toBe(true)
+})
+
+test('answers every request received over the same connection', async () => {
+  const responses: ServerResponse[] = []
+  const server = createServer((_request, response) => {
+    responses.push(response)
+  })
+  const shutdown = createGracefulShutdown(server, 2_000)
+  const url = await listen(server)
+  const socket = connect(Number(new URL(url).port), '127.0.0.1')
+  socket.write('GET / HTTP/1.1\r\nHost: example.com\r\n\r\n'.repeat(2))
+  await vi.waitFor(() => expect(responses).toHaveLength(2))
+
+  const drained = shutdown()
+  responses[0]?.end('first')
+  const [first] = (await once(socket, 'data')) as [Buffer]
+  responses[1]?.end('second')
+  const [second] = (await once(socket, 'data')) as [Buffer]
+
+  expect(first.toString()).toContain('first')
+  expect(second.toString()).toContain('second')
   expect(await drained).toBe(true)
 })

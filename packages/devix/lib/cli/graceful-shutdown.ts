@@ -1,20 +1,25 @@
 import type { Server } from 'node:http'
-import { Server as NetServer } from 'node:net'
+import { Server as NetServer, type Socket } from 'node:net'
 
 export function createGracefulShutdown(server: Server, timeoutMs: number): () => Promise<boolean> {
   let closing = false
-  let pendingRequests = 0
+  const pendingRequests = new Map<Socket, number>()
 
   function closeUnusedConnections(): void {
-    if (pendingRequests === 0) server.closeAllConnections()
+    if (pendingRequests.size === 0) server.closeAllConnections()
   }
 
-  server.on('request', (request, response) => {
-    pendingRequests += 1
+  server.on('request', ({ socket }, response) => {
+    pendingRequests.set(socket, (pendingRequests.get(socket) ?? 0) + 1)
     response.once('close', () => {
-      pendingRequests -= 1
+      const remaining = (pendingRequests.get(socket) ?? 0) - 1
+      if (remaining > 0) {
+        pendingRequests.set(socket, remaining)
+        return
+      }
+      pendingRequests.delete(socket)
       if (!closing) return
-      request.socket.destroy()
+      socket.destroy()
       closeUnusedConnections()
     })
   })

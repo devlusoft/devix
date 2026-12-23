@@ -89,6 +89,8 @@ function removeVite(project: string): void {
   for (const name of readdirSync(packages)) {
     if (name.startsWith('vite@')) rmSync(join(packages, name), { recursive: true })
   }
+  const installed = realpathSync(join(project, 'node_modules', devix.name))
+  assert.ok(!existsSync(join(installed, '../../vite')), 'devix can still reach Vite')
 }
 
 function deploy(project: string, production: string): void {
@@ -131,6 +133,7 @@ async function withServer(
   check: (server: ChildProcess) => Promise<void>,
 ): Promise<void> {
   const executable = join(project, 'node_modules', devix.name, 'bin/devix.js')
+  await assert.rejects(fetch(ORIGIN, { method: 'HEAD' }), `${ORIGIN} is already in use`)
   const server = spawn(process.execPath, [executable, command], {
     cwd: project,
     env: { ...process.env, HOST, PORT },

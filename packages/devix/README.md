@@ -49,10 +49,10 @@ export default defineConfig({
 })
 ```
 
-- `devServer.port` es el puerto de `devix dev`. Sin configurarlo vale 3000.
+- `devServer.port` es el puerto de `devix dev`. Sin configurarlo vale 3000. Si está ocupado, usa el siguiente libre.
 - `vite` acepta opciones de Vite, incluidos plugins. No admite `root`, `configFile`, `build.outDir`, `server.port` ni `server.host`, porque devix los controla.
 
-Node carga este archivo directamente, así que sus imports relativos llevan extensión (`./plugin.ts`). `devix dev` lo lee al arrancar: reinícialo después de cambiarlo.
+Node carga este archivo directamente: sus imports relativos llevan extensión (`./plugin.ts`) y no admite `enum` ni los alias de `tsconfig.json`. `devix dev` lo lee al arrancar: reinícialo después de cambiarlo.
 
 `devix start` no lee `devix.config.ts`. El puerto y la dirección salen del entorno:
 

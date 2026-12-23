@@ -1,6 +1,6 @@
 import { once } from 'node:events'
 import { type Server, type ServerResponse, createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { type AddressInfo, connect } from 'node:net'
 import { expect, onTestFinished, test } from 'vitest'
 import { createGracefulShutdown } from './graceful-shutdown'
 
@@ -46,4 +46,17 @@ test('gives up when a request outlasts the timeout', async () => {
 
   server.closeAllConnections()
   await pending
+})
+
+test('does not wait for a request that never finishes arriving', async () => {
+  const server = createServer()
+  const shutdown = createGracefulShutdown(server, 2_000)
+  const url = await listen(server)
+  const socket = connect(Number(new URL(url).port), '127.0.0.1')
+  socket.write('GET / HTTP/1.1\r\nHost: example.com\r\n\r\nGET / HTTP/1.1\r\n')
+  const response = await nextResponse(server)
+  response.end('complete')
+  await once(socket, 'data')
+
+  expect(await shutdown()).toBe(true)
 })

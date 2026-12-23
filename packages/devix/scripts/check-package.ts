@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
+import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import {
   cpSync,
@@ -44,7 +44,9 @@ export default defineConfig({
 })
 `
 
-const SLOW_SERVER = `export function listener(request, response) {
+const SLOW_SERVER = `setInterval(() => {}, 60_000)
+
+export function listener(request, response) {
   if (request.method === 'HEAD') return response.end()
   response.write('started ')
   setTimeout(() => response.end('finished'), 2000)
@@ -108,6 +110,19 @@ async function waitUntilListening(): Promise<void> {
     }
   }
   throw new Error('devix did not start listening within 10 seconds')
+}
+
+function assertFails(project: string, command: string, message: RegExp): void {
+  const executable = join(project, 'node_modules', devix.name, 'bin/devix.js')
+  const { status, stderr } = spawnSync(process.execPath, [executable, command], {
+    cwd: project,
+    env: { ...process.env, HOST, PORT },
+    encoding: 'utf8',
+    timeout: 10_000,
+  })
+
+  assert.equal(status, 1, `devix ${command} did not exit with code 1`)
+  assert.match(stderr, message)
 }
 
 async function withServer(
@@ -181,7 +196,14 @@ try {
   })
 
   writeFileSync(join(production, 'dist/server/node.js'), SLOW_SERVER)
-  await withServer(production, 'start', assertFinishesPendingRequest)
+  await withServer(production, 'start', async (server) => {
+    assertFails(production, 'start', /Port 4173 is already in use/)
+    await assertFinishesPendingRequest(server)
+  })
+
+  assertFails(project, 'unknown', /dev, build, start/)
+  writeFileSync(join(project, 'devix.config.ts'), `export default { devServer: { port: 'abc' } }\n`)
+  assertFails(project, 'dev', /devServer\.port: received 'abc'/)
 } finally {
   rmSync(directory, { recursive: true, force: true })
 }

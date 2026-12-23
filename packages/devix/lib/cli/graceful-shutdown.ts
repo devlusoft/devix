@@ -2,9 +2,18 @@ import type { Server } from 'node:http'
 
 export function createGracefulShutdown(server: Server, timeoutMs: number): () => Promise<boolean> {
   let closing = false
+  let pendingRequests = 0
+
+  function closeUnusedConnections(): void {
+    if (pendingRequests === 0) server.closeAllConnections()
+    else server.closeIdleConnections()
+  }
+
   server.on('request', (_request, response) => {
+    pendingRequests += 1
     response.once('close', () => {
-      if (closing) server.closeIdleConnections()
+      pendingRequests -= 1
+      if (closing) closeUnusedConnections()
     })
   })
 
@@ -16,5 +25,6 @@ export function createGracefulShutdown(server: Server, timeoutMs: number): () =>
         clearTimeout(timeout)
         resolve(true)
       })
+      closeUnusedConnections()
     })
 }

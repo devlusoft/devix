@@ -62,34 +62,49 @@
     {
       "files": ["packages/devix/lib/client/**"],
       "rules": {
-        "no-restricted-imports": ["error", {
-          "patterns": [{
-            "regex": "^(\\.{1,2}/(.*/)?(server|vite)(/|$)|virtual:devix/wake-boot$|@devlusoft/devix(/vite)?$)",
-            "message": "lib/client must not import from lib/server or lib/vite. Move shared code to lib/shared."
-          }]
-        }]
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.{1,2}/(.*/)?(server|vite)(/|$)|virtual:devix/wake-boot$|@devlusoft/devix(/vite)?$)",
+                "message": "lib/client must not import from lib/server or lib/vite. Move shared code to lib/shared."
+              }
+            ]
+          }
+        ]
       }
     },
     {
       "files": ["packages/devix/lib/server/**"],
       "rules": {
-        "no-restricted-imports": ["error", {
-          "patterns": [{
-            "regex": "^\\.{1,2}/(.*/)?client(/|$)",
-            "message": "lib/server must not import from lib/client. Move shared code to lib/shared."
-          }]
-        }]
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^\\.{1,2}/(.*/)?client(/|$)",
+                "message": "lib/server must not import from lib/client. Move shared code to lib/shared."
+              }
+            ]
+          }
+        ]
       }
     },
     {
       "files": ["packages/devix/lib/shared/**"],
       "rules": {
-        "no-restricted-imports": ["error", {
-          "patterns": [{
-            "regex": "^(\\.{1,2}/(.*/)?(client|server|vite)(/|$)|virtual:devix/wake-boot$|@devlusoft/devix(/vite)?$)",
-            "message": "lib/shared must not import from lib/client, lib/server or lib/vite."
-          }]
-        }]
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.{1,2}/(.*/)?(client|server|vite)(/|$)|virtual:devix/wake-boot$|@devlusoft/devix(/vite)?$)",
+                "message": "lib/shared must not import from lib/client, lib/server or lib/vite."
+              }
+            ]
+          }
+        ]
       }
     }
   ]

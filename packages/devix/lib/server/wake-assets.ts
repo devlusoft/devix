@@ -21,7 +21,11 @@ function chunkOf(manifest: ViteManifest, key: string): ManifestChunk {
   return chunk
 }
 
-function importedChunks(manifest: ViteManifest, chunk: ManifestChunk, seen: Set<string>): ManifestChunk[] {
+function importedChunks(
+  manifest: ViteManifest,
+  chunk: ManifestChunk,
+  seen: Set<string>,
+): ManifestChunk[] {
   const chunks: ManifestChunk[] = []
   for (const key of chunk.imports ?? []) {
     if (seen.has(key)) continue
@@ -38,7 +42,9 @@ function resolveBuiltAssets(manifest: ViteManifest, moduleKey: string): WakeAsse
   const imported = importedChunks(manifest, entry, new Set([moduleKey]))
   return {
     src: assetUrl(base, entry.file),
-    styles: [entry, ...imported].flatMap((chunk) => chunk.css ?? []).map((file) => assetUrl(base, file)),
+    styles: [entry, ...imported]
+      .flatMap((chunk) => chunk.css ?? [])
+      .map((file) => assetUrl(base, file)),
     modulePreloads: imported.map((chunk) => assetUrl(base, chunk.file)),
   }
 }
@@ -50,5 +56,7 @@ function resolveDevAssets(resolver: DevAssetResolver, moduleKey: string): WakeAs
 }
 
 export function resolveWakeAssets(manifest: ClientManifest, moduleKey: string): WakeAssets {
-  return manifest.resolve ? resolveDevAssets(manifest, moduleKey) : resolveBuiltAssets(manifest, moduleKey)
+  return manifest.resolve
+    ? resolveDevAssets(manifest, moduleKey)
+    : resolveBuiltAssets(manifest, moduleKey)
 }

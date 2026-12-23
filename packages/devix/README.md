@@ -19,7 +19,7 @@ import { devix } from '@devlusoft/devix/vite'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [devix()]
+  plugins: [devix()],
 })
 ```
 
@@ -79,4 +79,3 @@ export default function Document(props: ParentProps) {
 ## Estado
 
 devix está en alpha. Esta versión solo aporta el arranque.
-

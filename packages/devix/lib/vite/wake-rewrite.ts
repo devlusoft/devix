@@ -7,10 +7,12 @@ export interface RewrittenModule {
 }
 
 export type ResolveModuleKey = (specifier: string) => Promise<string>
-export type RewriteResult = { ok: true; value: RewrittenModule | null } | {
-  ok: false;
-  error: InvalidWakeChild
-}
+export type RewriteResult =
+  | { ok: true; value: RewrittenModule | null }
+  | {
+      ok: false
+      error: InvalidWakeChild
+    }
 
 function moduleProps(child: WakeChild, moduleKey: string): string {
   return ` devixComponent={${child.component}} devixModuleKey=${JSON.stringify(moduleKey)} devixExport=${JSON.stringify(child.exportName)} devixProps={${child.props}}`
@@ -21,16 +23,21 @@ interface KeyedWakeChild {
   moduleKey: string
 }
 
-function keyWakeChildren(children: WakeChild[], resolveModuleKey: ResolveModuleKey): Promise<KeyedWakeChild[]> {
+function keyWakeChildren(
+  children: WakeChild[],
+  resolveModuleKey: ResolveModuleKey,
+): Promise<KeyedWakeChild[]> {
   const moduleKeys = new Map<string, Promise<string>>()
-  return Promise.all(children.map(async (child) => {
-    let moduleKey = moduleKeys.get(child.specifier)
-    if (!moduleKey) {
-      moduleKey = resolveModuleKey(child.specifier)
-      moduleKeys.set(child.specifier, moduleKey)
-    }
-    return { child, moduleKey: await moduleKey }
-  }))
+  return Promise.all(
+    children.map(async (child) => {
+      let moduleKey = moduleKeys.get(child.specifier)
+      if (!moduleKey) {
+        moduleKey = resolveModuleKey(child.specifier)
+        moduleKeys.set(child.specifier, moduleKey)
+      }
+      return { child, moduleKey: await moduleKey }
+    }),
+  )
 }
 
 export async function rewriteWakeChildren(

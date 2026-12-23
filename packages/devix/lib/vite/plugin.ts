@@ -66,5 +66,6 @@ export function devix(): Plugin[] {
     ...solid({
       start,
       ssr: true,
-    })]
+    }),
+  ]
 }

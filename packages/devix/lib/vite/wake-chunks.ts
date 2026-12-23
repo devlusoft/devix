@@ -30,10 +30,12 @@ export function wakeChunks(): Plugin {
           const child = result.value
           const resolved = await this.resolve(child.specifier, file)
           if (!resolved) {
-            return this.error(formatInvalidWakeChild(code, file, {
-              position: child.start,
-              message: `cannot resolve ${child.specifier}`,
-            }))
+            return this.error(
+              formatInvalidWakeChild(code, file, {
+                position: child.start,
+                message: `cannot resolve ${child.specifier}`,
+              }),
+            )
           }
           ids.add(resolved.id)
         }

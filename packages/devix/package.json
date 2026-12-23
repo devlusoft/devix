@@ -1,30 +1,30 @@
 {
   "name": "@devlusoft/devix",
   "version": "0.9.0-alpha.1",
-  "type": "module",
   "description": "A lightweight Solid SSR meta-framework — devix",
-  "author": "devlusoft",
-  "license": "MIT",
+  "keywords": [
+    "devix",
+    "devlusoft",
+    "meta-framework",
+    "solid",
+    "solid-js",
+    "ssr",
+    "vite"
+  ],
   "homepage": "https://github.com/devlusoft/devix#readme",
+  "license": "MIT",
+  "author": "devlusoft",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/devlusoft/devix.git"
   },
-  "keywords": [
-    "solid",
-    "solid-js",
-    "ssr",
-    "meta-framework",
-    "vite",
-    "devix",
-    "devlusoft"
-  ],
   "files": [
     "dist",
     "lib/client",
     "lib/server",
     "lib/shared"
   ],
+  "type": "module",
   "exports": {
     ".": {
       "types": "./lib/server/wake.tsx",
@@ -42,19 +42,10 @@
     "dev": "tsc --watch",
     "typecheck": "tsc --noEmit"
   },
-  "packageManager": "pnpm@12.14.0",
-  "engines": {
-    "node": ">=22.18"
-  },
   "dependencies": {
     "@solidjs/vite-plugin": "3.0.1",
     "entities": "9.0.0",
     "magic-string": "1.4.5"
-  },
-  "peerDependencies": {
-    "@solidjs/web": "2.0.4",
-    "solid-js": "2.0.4",
-    "vite": "8.3.4"
   },
   "devDependencies": {
     "@changesets/cli": "2.31.0",
@@ -64,5 +55,14 @@
     "tsdown": "0.22.3",
     "typescript": "5.9.3",
     "vite": "8.3.4"
-  }
+  },
+  "peerDependencies": {
+    "@solidjs/web": "2.0.4",
+    "solid-js": "2.0.4",
+    "vite": "8.3.4"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@12.14.0"
 }

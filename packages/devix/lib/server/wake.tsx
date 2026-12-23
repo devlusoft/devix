@@ -16,7 +16,7 @@ declare module '@solidjs/web/jsx-runtime' {
 }
 
 interface WakeProps {
-  when: 'load',
+  when: 'load'
   children: JSX.Element
 }
 
@@ -31,7 +31,10 @@ function wakeHeadTags(clientEntry: string, assets: WakeAssets): HeadTag[] {
   return [
     ...assets.styles.map((href): HeadTag => ({ tag: 'link', props: { rel: 'stylesheet', href } })),
     { tag: 'script', props: { type: 'module', src: clientEntry } },
-    ...[assets.src, ...assets.modulePreloads].map((href): HeadTag => ({ tag: 'link', props: { rel: 'modulepreload', href } })),
+    ...[assets.src, ...assets.modulePreloads].map((href): HeadTag => ({
+      tag: 'link',
+      props: { rel: 'modulepreload', href },
+    })),
   ]
 }
 
@@ -46,7 +49,9 @@ export function Wake(props: WakeProps): JSX.Element {
   const moduleKey = injected.devixModuleKey
   const wokenProps = injected.devixProps
   if (!Woken || !moduleKey || !wokenProps) {
-    throw new Error('devix: Wake was not rewritten by the devix Vite plugin. Import Wake directly from "@devlusoft/devix" in the file that renders it')
+    throw new Error(
+      'devix: Wake was not rewritten by the devix Vite plugin. Import Wake directly from "@devlusoft/devix" in the file that renders it',
+    )
   }
   if (!getHydrationWriter()?.write(wakePropsKey(id), wokenProps)) {
     throw new Error('devix: Wake could not send its props to the client')
@@ -56,14 +61,16 @@ export function Wake(props: WakeProps): JSX.Element {
   useHead(wakeHeadTags(boot.clientEntry, assets))
 
   return (
-    <devix-wake data-id={id}
-                data-src={assets.src}
-                data-export={injected.devixExport}
-                style="display:contents">
-      {bootstrap && <HydrationScript/>}
+    <devix-wake
+      data-id={id}
+      data-src={assets.src}
+      data-export={injected.devixExport}
+      style="display:contents"
+    >
+      {bootstrap && <HydrationScript />}
       <Hydration id={id}>
         <WakeBoundary>
-          <Woken {...wokenProps}/>
+          <Woken {...wokenProps} />
         </WakeBoundary>
       </Hydration>
     </devix-wake>

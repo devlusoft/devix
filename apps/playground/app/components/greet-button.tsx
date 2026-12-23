@@ -1,5 +1,3 @@
 export function GreetButton() {
-  return (
-    <button onClick={() => console.log('hola')}>Saludar</button>
-  )
+  return <button onClick={() => console.log('hola')}>Saludar</button>
 }

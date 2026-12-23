@@ -3,11 +3,7 @@
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": [
-      "ESNext",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web",
     "strict": true,
@@ -16,15 +12,9 @@
     "noEmit": true,
     "types": ["node"],
     "paths": {
-      "virtual:devix/wake-boot": [
-        "./lib/server/wake-boot.ts"
-      ],
-      "virtual:devix/wake-boundary": [
-        "./lib/shared/wake-boundary.tsx"
-      ]
+      "virtual:devix/wake-boot": ["./lib/server/wake-boot.ts"],
+      "virtual:devix/wake-boundary": ["./lib/shared/wake-boundary.tsx"]
     }
   },
-  "include": [
-    "./lib/**/*"
-  ]
+  "include": ["./lib/**/*"]
 }

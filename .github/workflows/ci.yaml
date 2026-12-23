@@ -29,8 +29,26 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build devix
-        run: pnpm --filter @devlusoft/devix build
+      - name: Check formatting
+        run: pnpm fmt:check
 
-      - name: Build playground
-        run: pnpm --filter playground build
+      - name: Build devix
+        run: pnpm build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Check types
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Install Chromium
+        run: pnpm --filter playground exec playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: pnpm test:browser
+
+      - name: Check the packed package
+        run: pnpm test:package

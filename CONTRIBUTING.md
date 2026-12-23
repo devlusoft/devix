@@ -14,6 +14,13 @@ Toda contribución entra por PR y se abre contra `next`.
 ## Antes de abrir un PR
 
 ```bash
-pnpm --filter @devlusoft/devix build
-pnpm --filter playground build
+pnpm fmt            # da formato; CI lo revisa con pnpm fmt:check
+pnpm build
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:browser
+pnpm test:package   # instala el paquete en un proyecto temporal
 ```
+
+La primera vez, instala el navegador de las pruebas con `pnpm --filter playground exec playwright install chromium`.

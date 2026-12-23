@@ -18,7 +18,11 @@
     "type": "git",
     "url": "git+https://github.com/devlusoft/devix.git"
   },
+  "bin": {
+    "devix": "./bin/devix.js"
+  },
   "files": [
+    "bin",
     "dist",
     "lib/client",
     "lib/server",

@@ -12,7 +12,9 @@ const DOCUMENT = 'app/document.tsx'
 const WAKE_BOOT = 'lib/server/wake-boot.ts'
 const WAKE_BOUNDARY = 'lib/shared/wake-boundary.tsx'
 const ENTRY_FILES = ['server/entry-server.tsx', 'client/entry-client.tsx']
-const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url))
+const PACKAGE_ROOT = fileURLToPath(
+  new URL('./', import.meta.resolve('@devlusoft/devix/package.json')),
+)
 const JSX_MODULE = /\.[jt]sx(?:$|\?)/
 
 function toModuleKey(root: string, file: string): string {
@@ -20,7 +22,7 @@ function toModuleKey(root: string, file: string): string {
 }
 
 export function devix(): Plugin[] {
-  const start: StartOptions = {}
+  const start: StartOptions = { nodeServer: true }
   let root = process.cwd()
 
   return [

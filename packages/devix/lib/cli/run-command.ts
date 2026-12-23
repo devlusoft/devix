@@ -1,0 +1,18 @@
+import type { CommandResult } from './command'
+
+type Command = (root: string) => Promise<CommandResult>
+
+const commands = new Map<string, Command>([
+  ['build', async (root) => (await import('./build')).build(root)],
+])
+
+export async function runCommand(name: string | undefined, root: string): Promise<CommandResult> {
+  const command = name === undefined ? undefined : commands.get(name)
+  if (command) return command(root)
+
+  const problem = name === undefined ? 'Missing command' : `Unknown command "${name}"`
+  return {
+    ok: false,
+    error: `${problem}. Available commands: ${[...commands.keys()].join(', ')}`,
+  }
+}

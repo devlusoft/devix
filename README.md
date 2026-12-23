@@ -5,7 +5,7 @@ Este monorepo contiene los paquetes oficiales del framework **devix** y su ecosi
 ## Paquetes
 
 | Paquete                                   | Descripción                                                                |
-|-------------------------------------------|----------------------------------------------------------------------------|
+| ----------------------------------------- | -------------------------------------------------------------------------- |
 | [`@devlusoft/devix`](./packages/devix)    | Plugin de Vite sobre Solid 2 - activa el modo `start` con SSR              |
 | [`create-devix`](./packages/create-devix) | Scaffolder oficial para crear nuevos proyectos devix (`npm create devix`). |
 
@@ -30,7 +30,7 @@ pnpm --filter playground dev
 ## Apps
 
 | App                                    | Descripción                                                   |
-|----------------------------------------|---------------------------------------------------------------|
+| -------------------------------------- | ------------------------------------------------------------- |
 | [`apps/playground`](./apps/playground) | App minima: `devix` sirviendo `/` renderizado en el servidor. |
 
 ## Estado

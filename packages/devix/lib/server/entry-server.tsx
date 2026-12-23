@@ -13,7 +13,7 @@ export function render(request: Request, context: { clientEntry: string }) {
       <NoHydration>
         <WakeBootContext value={boot}>
           <Document>
-            <App/>
+            <App />
           </Document>
         </WakeBootContext>
       </NoHydration>

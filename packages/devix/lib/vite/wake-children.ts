@@ -3,7 +3,8 @@ import { decodeHTMLStrict } from 'entities/decode'
 
 export const WAKE_MODULE = '@devlusoft/devix'
 const RELATIVE_SPECIFIER = /^\.{1,2}\//
-const EXPECTED_FORM = 'Wake expects exactly one component imported from a relative file, without children, such as <Wake when="load"><Counter label="Apples" start={3} /></Wake> with import { Counter } from "./counter"'
+const EXPECTED_FORM =
+  'Wake expects exactly one component imported from a relative file, without children, such as <Wake when="load"><Counter label="Apples" start={3} /></Wake> with import { Counter } from "./counter"'
 
 type Program = ReturnType<typeof parseSync>['program']
 type ImportDeclaration = Extract<Program['body'][number], { type: 'ImportDeclaration' }>
@@ -33,17 +34,21 @@ export interface InvalidWakeChild {
   message: string
 }
 
-export type WakeChildResult = { ok: true; value: WakeChild } | {
-  ok: false;
-  error: InvalidWakeChild
-}
+export type WakeChildResult =
+  | { ok: true; value: WakeChild }
+  | {
+      ok: false
+      error: InvalidWakeChild
+    }
 
 function importedName(specifier: ImportSpecifier): string | undefined {
   switch (specifier.type) {
     case 'ImportDefaultSpecifier':
       return 'default'
     case 'ImportSpecifier':
-      return specifier.imported.type === 'Identifier' ? specifier.imported.name : specifier.imported.value
+      return specifier.imported.type === 'Identifier'
+        ? specifier.imported.name
+        : specifier.imported.value
     case 'ImportNamespaceSpecifier':
       return undefined
   }
@@ -87,19 +92,37 @@ function propsObject(code: string, attributes: JSXAttributeItem[]): string {
   return `{ ${attributes.map((attribute) => propEntry(code, attribute)).join(', ')} }`
 }
 
-function classifyWakeChild(code: string, wake: JSXElement, bindings: Map<string, ImportBinding>): WakeChildResult {
-  const children = wake.children.filter((child) => child.type !== 'JSXText' || child.value.trim() !== '')
+function classifyWakeChild(
+  code: string,
+  wake: JSXElement,
+  bindings: Map<string, ImportBinding>,
+): WakeChildResult {
+  const children = wake.children.filter(
+    (child) => child.type !== 'JSXText' || child.value.trim() !== '',
+  )
   const [child] = children
-  if (children.length !== 1 || !child) return invalid(wake.start, `Wake has ${children.length} children`)
+  if (children.length !== 1 || !child)
+    return invalid(wake.start, `Wake has ${children.length} children`)
   if (child.type === 'JSXText') return invalid(child.start, 'Wake wraps text')
-  if (child.type !== 'JSXElement') return invalid(child.start, 'Wake wraps an expression or a fragment')
+  if (child.type !== 'JSXElement')
+    return invalid(child.start, 'Wake wraps an expression or a fragment')
 
   const childName = child.openingElement.name
-  if (childName.type !== 'JSXIdentifier') return invalid(child.start, 'Wake wraps a member or namespaced tag')
-  if (/^[a-z]/.test(childName.name)) return invalid(child.start, `Wake wraps the HTML element <${childName.name}>`)
-  const childrenProp = child.openingElement.attributes.some((attribute) => attribute.type === 'JSXAttribute' && attribute.name.type === 'JSXIdentifier' && attribute.name.name === 'children')
+  if (childName.type !== 'JSXIdentifier')
+    return invalid(child.start, 'Wake wraps a member or namespaced tag')
+  if (/^[a-z]/.test(childName.name))
+    return invalid(child.start, `Wake wraps the HTML element <${childName.name}>`)
+  const childrenProp = child.openingElement.attributes.some(
+    (attribute) =>
+      attribute.type === 'JSXAttribute' &&
+      attribute.name.type === 'JSXIdentifier' &&
+      attribute.name.name === 'children',
+  )
   if (child.children.length || childrenProp) {
-    return invalid(child.start, `<${childName.name}> receives children, which Wake does not support yet`)
+    return invalid(
+      child.start,
+      `<${childName.name}> receives children, which Wake does not support yet`,
+    )
   }
 
   const binding = bindings.get(childName.name)
@@ -113,7 +136,10 @@ function classifyWakeChild(code: string, wake: JSXElement, bindings: Map<string,
   const exportName = importedName(binding.specifier)
   if (!exportName) return invalid(child.start, `<${childName.name}> comes from a namespace import`)
   if (binding.declaration.specifiers.length !== 1) {
-    return invalid(child.start, `<${childName.name}> must be the only name imported from ${specifier}`)
+    return invalid(
+      child.start,
+      `<${childName.name}> must be the only name imported from ${specifier}`,
+    )
   }
 
   return {
@@ -140,7 +166,11 @@ export function findWakeChildren(code: string, id: string): WakeChildResult[] {
   new Visitor({
     JSXElement(node) {
       const name = node.openingElement.name
-      if (name.type !== 'JSXIdentifier' || bindings.get(name.name)?.declaration.source.value !== WAKE_MODULE) return
+      if (
+        name.type !== 'JSXIdentifier' ||
+        bindings.get(name.name)?.declaration.source.value !== WAKE_MODULE
+      )
+        return
       results.push(classifyWakeChild(code, node, bindings))
     },
   }).visit(parsed.program)

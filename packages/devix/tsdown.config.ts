@@ -1,11 +1,7 @@
 import { defineConfig } from 'tsdown'
 
 export default defineConfig({
-  entry: [
-    'lib/**/*.ts',
-    '!lib/**/*.test.ts',
-    '!lib/**/virtual.d.ts',
-  ],
+  entry: { 'vite/plugin': 'lib/vite/plugin.ts' },
   format: ['esm'],
   platform: 'node',
   fixedExtension: false,

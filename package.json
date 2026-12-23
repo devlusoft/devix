@@ -4,16 +4,25 @@
   "private": true,
   "description": "Monorepo for the devix framework and its packages",
   "type": "module",
-  "packageManager": "pnpm@12.14.0",
   "scripts": {
     "build": "pnpm --filter @devlusoft/devix build",
     "dev": "pnpm --filter playground dev",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "lint": "oxlint",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "test": "pnpm --filter @devlusoft/devix test",
+    "test:browser": "pnpm build && pnpm --filter playground build && pnpm --filter playground test:browser",
+    "test:package": "pnpm build && pnpm --filter @devlusoft/devix test:package"
   },
   "devDependencies": {
-    "@changesets/cli": "2.31.0"
+    "@changesets/cli": "2.31.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000"
   },
   "engines": {
     "node": ">=22.18"
-  }
+  },
+  "packageManager": "pnpm@12.14.0"
 }

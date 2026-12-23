@@ -1,37 +1,39 @@
 {
   "name": "@devlusoft/devix",
   "version": "0.9.0-alpha.1",
-  "type": "module",
   "description": "A lightweight Solid SSR meta-framework — devix",
-  "author": "devlusoft",
-  "license": "MIT",
+  "keywords": [
+    "devix",
+    "devlusoft",
+    "meta-framework",
+    "solid",
+    "solid-js",
+    "ssr",
+    "vite"
+  ],
   "homepage": "https://github.com/devlusoft/devix#readme",
+  "license": "MIT",
+  "author": "devlusoft",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/devlusoft/devix.git"
   },
-  "keywords": [
-    "solid",
-    "solid-js",
-    "ssr",
-    "meta-framework",
-    "vite",
-    "devix",
-    "devlusoft"
-  ],
   "files": [
     "dist",
-    "lib/*.tsx",
-    "lib/wake-assets.ts"
+    "lib/client",
+    "lib/server",
+    "lib/shared",
+    "!lib/**/*.test.*"
   ],
+  "type": "module",
   "exports": {
     ".": {
-      "types": "./lib/wake.tsx",
-      "solid": "./lib/wake.tsx"
+      "types": "./lib/server/wake.tsx",
+      "solid": "./lib/server/wake.tsx"
     },
     "./vite": {
-      "types": "./dist/vite.d.ts",
-      "default": "./dist/vite.js"
+      "types": "./dist/vite/plugin.d.ts",
+      "default": "./dist/vite/plugin.js"
     },
     "./package.json": "./package.json"
   },
@@ -39,21 +41,14 @@
     "build": "tsc --noEmit && tsdown",
     "prepublishOnly": "pnpm run build",
     "dev": "tsc --watch",
-    "typecheck": "tsc --noEmit"
-  },
-  "packageManager": "pnpm@12.14.0",
-  "engines": {
-    "node": ">=22.18"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:package": "node scripts/check-package.ts"
   },
   "dependencies": {
     "@solidjs/vite-plugin": "3.0.1",
     "entities": "9.0.0",
     "magic-string": "1.4.5"
-  },
-  "peerDependencies": {
-    "@solidjs/web": "2.0.4",
-    "solid-js": "2.0.4",
-    "vite": "8.3.4"
   },
   "devDependencies": {
     "@changesets/cli": "2.31.0",
@@ -62,6 +57,16 @@
     "solid-js": "2.0.4",
     "tsdown": "0.22.3",
     "typescript": "5.9.3",
+    "vite": "8.3.4",
+    "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "2.0.4",
+    "solid-js": "2.0.4",
     "vite": "8.3.4"
-  }
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@12.14.0"
 }

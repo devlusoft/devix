@@ -1,6 +1,6 @@
 # devix
 
-Plugin de Vite sobre Solid 2. `devix()` activa el modo `start` de `@solidjs/vite-plugin` con SSR: el servidor de desarrollo de Vite sirve la app renderizada en el servidor y la hidrata en el cliente.
+Plugin de Vite sobre Solid 2. `devix()` activa el modo `start` de `@solidjs/vite-plugin` con SSR: el servidor de desarrollo de Vite sirve la app renderizada en el servidor, y en el navegador solo se hidratan los componentes envueltos en `<Wake>`.
 
 ## Instalación
 
@@ -19,7 +19,7 @@ import { devix } from '@devlusoft/devix/vite'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [devix()]
+  plugins: [devix()],
 })
 ```
 
@@ -49,10 +49,9 @@ export default function App() {
 }
 ```
 
-`app/document.tsx` recibe la app como props.children y renderiza el documento completo, incluido el `<HydrationScript />` que activa la hidratación:
+`app/document.tsx` recibe la app como props.children y renderiza el documento completo:
 
 ```typescript jsx
-import { HydrationScript } from '@solidjs/web'
 import type { ParentProps } from 'solid-js'
 
 export default function Document(props: ParentProps) {
@@ -62,7 +61,6 @@ export default function Document(props: ParentProps) {
       <meta charset="utf-8"/>
       <meta name="viewport" content="width=device-width, initial-scale=1"/>
       <title>devix playground</title>
-      <HydrationScript/>
     </head>
     <body>{props.children}</body>
     </html>
@@ -79,4 +77,3 @@ export default function Document(props: ParentProps) {
 ## Estado
 
 devix está en alpha. Esta versión solo aporta el arranque.
-

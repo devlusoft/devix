@@ -3,11 +3,7 @@
     "target": "Esnext",
     "module": "Esnext",
     "moduleResolution": "bundler",
-    "lib": [
-      "ESNext",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web",
     "strict": true,
@@ -15,12 +11,7 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": [
-      "vite/client"
-    ]
+    "types": ["vite/client"]
   },
-  "include": [
-    "app/**/*",
-    "vite.config.ts"
-  ]
+  "include": ["app/**/*", "tests/**/*", "playwright.config.ts", "vite.config.ts"]
 }

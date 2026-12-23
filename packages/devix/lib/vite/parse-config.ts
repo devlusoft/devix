@@ -1,7 +1,7 @@
-import { inspect } from 'node:util'
 import * as v from 'valibot'
 import { DEFAULT_PORT, portSchema } from '../shared/port'
 import type { ViteOptions } from './config'
+import { formatIssue } from '../shared/format-issue'
 
 export interface ResolvedDevixConfig {
   devServer: { port: number }
@@ -47,16 +47,12 @@ const configSchema = onlyKnownKeys({
   vite: v.optional(viteSchema, {}),
 })
 
-function formatIssue(issue: v.BaseIssue<unknown>): string {
-  const key = v.getDotPath(issue) ?? 'default export'
-  const item = issue.path?.at(-1)
-  const received = inspect(item ? item.value : issue.input, { depth: 0 })
-  return `${key}: received ${received}, expected ${issue.message}`
-}
-
 export function parseConfig(input: unknown): ConfigResult {
   const result = v.safeParse(configSchema, input, { abortPipeEarly: true })
-  if (!result.success) return { ok: false, error: result.issues.map(formatIssue).join('\n') }
+  if (!result.success) {
+    const problems = result.issues.map((issue) => formatIssue(issue, 'default export'))
+    return { ok: false, error: problems.join('\n') }
+  }
 
   const { devServer, vite } = result.output
   return { ok: true, value: { devServer, vite: vite as unknown as ViteOptions } }

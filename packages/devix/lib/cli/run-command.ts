@@ -3,6 +3,7 @@ import type { CommandResult } from './command'
 type Command = (root: string) => Promise<CommandResult>
 
 const commands = new Map<string, Command>([
+  ['dev', async (root) => (await import('./dev')).dev(root)],
   ['build', async (root) => (await import('./build')).build(root)],
 ])
 

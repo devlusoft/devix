@@ -44,8 +44,8 @@ function assertExportedFilesExist(project: string): void {
 
 function buildPlayground(project: string): void {
   cpSync(join(PLAYGROUND, 'app'), join(project, 'app'), { recursive: true })
-  cpSync(join(PLAYGROUND, 'vite.config.ts'), join(project, 'vite.config.ts'))
-  pnpm(project, 'exec', 'vite', 'build')
+  cpSync(join(PLAYGROUND, 'devix.config.ts'), join(project, 'devix.config.ts'))
+  pnpm(project, 'exec', 'devix', 'build')
 }
 
 async function requestHome(project: string): Promise<Response> {

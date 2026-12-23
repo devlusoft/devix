@@ -1,34 +1,74 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { setTimeout } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
 import devix from '../package.json' with { type: 'json' }
-
-interface BuiltServer {
-  handleRequest: (request: Request) => Promise<Response>
-}
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url))
 const PLAYGROUND = fileURLToPath(new URL('../../../apps/playground/', import.meta.url))
+const HOST = '127.0.0.1'
+const PORT = '4173'
+const ORIGIN = `http://${HOST}:${PORT}`
+
+const CONFIG_WITH_PLUGIN = `import { defineConfig } from '@devlusoft/devix/config'
+
+export default defineConfig({
+  vite: {
+    plugins: [
+      {
+        name: 'example',
+        configureServer(server) {
+          server.middlewares.use('/example.txt', (_request, response) => {
+            response.end('from the plugin')
+          })
+        },
+        generateBundle() {
+          this.emitFile({ type: 'asset', fileName: 'example.txt', source: 'from the plugin' })
+        },
+      },
+    ],
+  },
+})
+`
+
+const SLOW_SERVER = `export function listener(request, response) {
+  if (request.method === 'HEAD') return response.end()
+  response.write('started ')
+  setTimeout(() => response.end('finished'), 2000)
+}
+`
 
 function pnpm(cwd: string, ...args: string[]): void {
   execFileSync('pnpm', args, { cwd, stdio: 'inherit' })
 }
 
-function installPackedDevix(project: string): void {
-  const tarball = join(project, 'devix.tgz')
-  const peers = Object.entries(devix.peerDependencies).map(
-    ([name, version]) => `${name}@${version}`,
-  )
+function createProject(project: string): void {
+  const { vite, ...runtimePeers } = devix.peerDependencies
+  const peers = Object.entries(runtimePeers).map(([name, version]) => `${name}@${version}`)
 
-  pnpm(PACKAGE_ROOT, 'pack', '--out', tarball)
+  mkdirSync(project)
+  pnpm(PACKAGE_ROOT, 'pack', '--out', join(project, 'devix.tgz'))
   writeFileSync(
     join(project, 'package.json'),
     JSON.stringify({ name: 'packed-devix', private: true, type: 'module' }),
   )
   pnpm(project, 'add', '--save-exact', './devix.tgz', ...peers)
+  pnpm(project, 'add', '--save-dev', '--save-exact', `vite@${vite}`)
+  cpSync(join(PLAYGROUND, 'app'), join(project, 'app'), { recursive: true })
+  writeFileSync(join(project, 'devix.config.ts'), CONFIG_WITH_PLUGIN)
 }
 
 function assertExportedFilesExist(project: string): void {
@@ -42,27 +82,106 @@ function assertExportedFilesExist(project: string): void {
   }
 }
 
-function buildPlayground(project: string): void {
-  cpSync(join(PLAYGROUND, 'app'), join(project, 'app'), { recursive: true })
-  cpSync(join(PLAYGROUND, 'devix.config.ts'), join(project, 'devix.config.ts'))
-  pnpm(project, 'exec', 'devix', 'build')
+function removeVite(project: string): void {
+  const packages = join(project, 'node_modules/.pnpm')
+  for (const name of readdirSync(packages)) {
+    if (name.startsWith('vite@')) rmSync(join(packages, name), { recursive: true })
+  }
 }
 
-async function requestHome(project: string): Promise<Response> {
-  const serverUrl = pathToFileURL(join(project, 'dist/server/server.js')).href
-  const server = (await import(serverUrl)) as BuiltServer
-  return server.handleRequest(new Request('http://example.com/'))
+function deploy(project: string, production: string): void {
+  mkdirSync(production)
+  for (const name of ['package.json', 'pnpm-lock.yaml', 'devix.tgz', 'dist']) {
+    cpSync(join(project, name), join(production, name), { recursive: true })
+  }
+  pnpm(production, 'install', '--prod', '--frozen-lockfile')
+  removeVite(production)
 }
 
-const project = realpathSync(mkdtempSync(join(tmpdir(), 'devix-packed-')))
+async function waitUntilListening(): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      await fetch(ORIGIN, { method: 'HEAD' })
+      return
+    } catch {
+      await setTimeout(100)
+    }
+  }
+  throw new Error('devix did not start listening within 10 seconds')
+}
+
+async function withServer(
+  project: string,
+  command: 'dev' | 'start',
+  check: (server: ChildProcess) => Promise<void>,
+): Promise<void> {
+  const executable = join(project, 'node_modules', devix.name, 'bin/devix.js')
+  const server = spawn(process.execPath, [executable, command], {
+    cwd: project,
+    env: { ...process.env, HOST, PORT },
+    stdio: 'inherit',
+  })
+
+  try {
+    await waitUntilListening()
+    await check(server)
+  } finally {
+    if (server.exitCode === null && server.signalCode === null) {
+      const exited = once(server, 'exit')
+      server.kill('SIGKILL')
+      await exited
+    }
+  }
+}
+
+async function assertPluginRan(): Promise<void> {
+  const response = await fetch(`${ORIGIN}/example.txt`)
+  assert.equal(await response.text(), 'from the plugin')
+}
+
+async function assertBuildIsServed(): Promise<void> {
+  const page = await fetch(ORIGIN)
+  const html = await page.text()
+  assert.equal(page.status, 200)
+  assert.match(html, /Peras: 10/)
+
+  const script = /src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1]
+  assert.ok(script, 'the page does not load a script from /assets')
+  const asset = await fetch(`${ORIGIN}${script}`)
+  assert.equal(asset.status, 200)
+  assert.equal(asset.headers.get('cache-control'), 'public, max-age=31536000, immutable')
+
+  const outside = await fetch(`${ORIGIN}/..%2Fserver/server.js`)
+  assert.doesNotMatch(await outside.text(), /renderToStream/)
+}
+
+async function assertFinishesPendingRequest(server: ChildProcess): Promise<void> {
+  const response = await fetch(ORIGIN)
+  const exited = once(server, 'exit')
+  server.kill('SIGTERM')
+
+  assert.equal(await response.text(), 'started finished')
+  const [code] = (await exited) as [number | null]
+  assert.equal(code, 0)
+}
+
+const directory = realpathSync(mkdtempSync(join(tmpdir(), 'devix-packed-')))
+const project = join(directory, 'project')
+const production = join(directory, 'production')
 try {
-  installPackedDevix(project)
+  createProject(project)
   assertExportedFilesExist(project)
-  buildPlayground(project)
+  await withServer(project, 'dev', assertPluginRan)
 
-  const response = await requestHome(project)
-  assert.equal(response.status, 200)
-  assert.match(await response.text(), /Peras: 10/)
+  pnpm(project, 'exec', 'devix', 'build')
+  deploy(project, production)
+  await withServer(production, 'start', async () => {
+    await assertPluginRan()
+    await assertBuildIsServed()
+  })
+
+  writeFileSync(join(production, 'dist/server/node.js'), SLOW_SERVER)
+  await withServer(production, 'start', assertFinishesPendingRequest)
 } finally {
-  rmSync(project, { recursive: true, force: true })
+  rmSync(directory, { recursive: true, force: true })
 }

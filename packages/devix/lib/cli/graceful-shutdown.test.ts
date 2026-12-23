@@ -60,3 +60,19 @@ test('does not wait for a request that never finishes arriving', async () => {
 
   expect(await shutdown()).toBe(true)
 })
+
+test('delivers a response that is still being sent', async () => {
+  const server = createServer()
+  const shutdown = createGracefulShutdown(server, 2_000)
+  const url = await listen(server)
+  const body = Buffer.alloc(50_000_000)
+  const pending = fetch(url)
+  const response = await nextResponse(server)
+  response.end(body)
+  const received = await pending
+
+  const drained = shutdown()
+
+  expect((await received.arrayBuffer()).byteLength).toBe(body.length)
+  expect(await drained).toBe(true)
+})

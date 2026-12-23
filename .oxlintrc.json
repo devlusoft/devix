@@ -115,7 +115,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.{1,2}/(.*/)?(client|server|vite)(/|$)|vite(/|$)|@solidjs/vite-plugin(/|$))",
+                "regex": "^(\\.{1,2}/(.*/)?(client|server|vite)(/|$)|vite(/|$)|@solidjs/vite-plugin(/|$)|@devlusoft/devix(/(config|vite))?$)",
                 "message": "devix start runs without Vite. Only lib/cli/build.ts and lib/cli/dev.ts can import it."
               }
             ]

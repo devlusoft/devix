@@ -1,4 +1,5 @@
 import type { Server } from 'node:http'
+import { Server as NetServer } from 'node:net'
 
 export function createGracefulShutdown(server: Server, timeoutMs: number): () => Promise<boolean> {
   let closing = false
@@ -6,14 +7,15 @@ export function createGracefulShutdown(server: Server, timeoutMs: number): () =>
 
   function closeUnusedConnections(): void {
     if (pendingRequests === 0) server.closeAllConnections()
-    else server.closeIdleConnections()
   }
 
-  server.on('request', (_request, response) => {
+  server.on('request', (request, response) => {
     pendingRequests += 1
     response.once('close', () => {
       pendingRequests -= 1
-      if (closing) closeUnusedConnections()
+      if (!closing) return
+      request.socket.destroy()
+      closeUnusedConnections()
     })
   })
 
@@ -21,7 +23,7 @@ export function createGracefulShutdown(server: Server, timeoutMs: number): () =>
     new Promise((resolve) => {
       closing = true
       const timeout = setTimeout(() => resolve(false), timeoutMs)
-      server.close(() => {
+      NetServer.prototype.close.call(server, () => {
         clearTimeout(timeout)
         resolve(true)
       })

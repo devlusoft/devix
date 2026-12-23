@@ -42,7 +42,8 @@
     "prepublishOnly": "pnpm run build",
     "dev": "tsc --watch",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:package": "node scripts/check-package.ts"
   },
   "dependencies": {
     "@solidjs/vite-plugin": "3.0.1",

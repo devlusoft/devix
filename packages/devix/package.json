@@ -23,7 +23,7 @@
     "lib/client",
     "lib/server",
     "lib/shared",
-    "!lib/**/*.test.ts"
+    "!lib/**/*.test.*"
   ],
   "type": "module",
   "exports": {

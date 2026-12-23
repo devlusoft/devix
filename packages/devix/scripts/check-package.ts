@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -31,6 +31,17 @@ function installPackedDevix(project: string): void {
   pnpm(project, 'add', '--save-exact', './devix.tgz', ...peers)
 }
 
+function assertExportedFilesExist(project: string): void {
+  const installed = join(project, 'node_modules', devix.name)
+  const files = Object.values(devix.exports).flatMap((target) =>
+    typeof target === 'string' ? [target] : Object.values(target),
+  )
+
+  for (const file of files) {
+    assert.ok(existsSync(join(installed, file)), `${file} is exported but was not packed`)
+  }
+}
+
 function buildPlayground(project: string): void {
   cpSync(join(PLAYGROUND, 'app'), join(project, 'app'), { recursive: true })
   cpSync(join(PLAYGROUND, 'vite.config.ts'), join(project, 'vite.config.ts'))
@@ -46,11 +57,12 @@ async function requestHome(project: string): Promise<Response> {
 const project = realpathSync(mkdtempSync(join(tmpdir(), 'devix-packed-')))
 try {
   installPackedDevix(project)
+  assertExportedFilesExist(project)
   buildPlayground(project)
 
   const response = await requestHome(project)
   assert.equal(response.status, 200)
-  assert.match(await response.text(), /<devix-wake/)
+  assert.match(await response.text(), /Peras: 10/)
 } finally {
   rmSync(project, { recursive: true, force: true })
 }

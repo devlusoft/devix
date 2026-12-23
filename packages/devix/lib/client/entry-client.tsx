@@ -12,7 +12,7 @@ function takeWokenProps(id: string): WokenProps {
 }
 
 async function loadWokenComponent(src: string, exportName: string): Promise<Component<WokenProps>> {
-  const module: WakeModule = (await import(/* @vite-ignore */ src)) as WakeModule
+  const module = (await import(/* @vite-ignore */ src)) as WakeModule
   const component = module[exportName]
   if (!component) throw new Error(`devix: ${src} does not export ${exportName}`)
   return component

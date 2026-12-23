@@ -6,9 +6,11 @@ import { pathToFileURL } from 'node:url'
 import { DEFAULT_PORT } from '../shared/port'
 import type { CommandResult } from './command'
 import { readServerAddress } from './server-address'
+import { createGracefulShutdown } from './graceful-shutdown'
 
 const DEFAULT_HOST = '0.0.0.0'
 const SERVER_FILE = 'dist/server/node.js'
+const SHUTDOWN_TIMEOUT_MS = 10_000
 
 interface BuiltServer {
   listener: RequestListener
@@ -29,6 +31,15 @@ async function listen(server: Server, port: number, host: string): Promise<Comma
   return { ok: true }
 }
 
+function exitOnSigterm(shutdown: () => Promise<boolean>): void {
+  process.once('SIGTERM', () => {
+    void shutdown().then((drained) => {
+      if (!drained) console.error('Some requests did not finish within 10 seconds.')
+      process.exit(drained ? 0 : 1)
+    })
+  })
+}
+
 export async function start(root: string): Promise<CommandResult> {
   const address = readServerAddress(process.env)
   if (!address.ok) return address
@@ -42,7 +53,12 @@ export async function start(root: string): Promise<CommandResult> {
   const { listener } = (await import(pathToFileURL(serverFile).href)) as BuiltServer
   const { port = DEFAULT_PORT, host = DEFAULT_HOST } = address.value
 
-  const listening = await listen(createServer(listener), port, host)
-  if (listening.ok) console.log(`Listening on port ${port} at ${host}`)
+  const server = createServer(listener)
+  const shutdown = createGracefulShutdown(server, SHUTDOWN_TIMEOUT_MS)
+  const listening = await listen(server, port, host)
+  if (!listening.ok) return listening
+
+  exitOnSigterm(shutdown)
+  console.log(`Listening on port ${port} at ${host}`)
   return listening
 }

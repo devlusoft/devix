@@ -1,0 +1,49 @@
+import { once } from 'node:events'
+import { type Server, type ServerResponse, createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { expect, onTestFinished, test } from 'vitest'
+import { createGracefulShutdown } from './graceful-shutdown'
+
+async function listen(server: Server): Promise<string> {
+  server.keepAliveTimeout = 60_000
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  onTestFinished(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+}
+
+async function nextResponse(server: Server): Promise<ServerResponse> {
+  const [, response] = (await once(server, 'request')) as [unknown, ServerResponse]
+  return response
+}
+
+test('finishes the request in progress and refuses new ones', async () => {
+  const server = createServer()
+  const shutdown = createGracefulShutdown(server, 2_000)
+  const url = await listen(server)
+  const pending = fetch(url)
+  const response = await nextResponse(server)
+
+  const drained = shutdown()
+  await expect(fetch(url)).rejects.toThrow()
+  response.end('complete')
+
+  expect(await (await pending).text()).toBe('complete')
+  expect(await drained).toBe(true)
+})
+
+test('gives up when a request outlasts the timeout', async () => {
+  const server = createServer()
+  const shutdown = createGracefulShutdown(server, 50)
+  const url = await listen(server)
+  const pending = fetch(url).catch(() => undefined)
+  await nextResponse(server)
+
+  expect(await shutdown()).toBe(false)
+
+  server.closeAllConnections()
+  await pending
+})

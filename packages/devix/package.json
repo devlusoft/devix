@@ -22,7 +22,8 @@
     "dist",
     "lib/client",
     "lib/server",
-    "lib/shared"
+    "lib/shared",
+    "!lib/**/*.test.ts"
   ],
   "type": "module",
   "exports": {
@@ -40,7 +41,8 @@
     "build": "tsc --noEmit && tsdown",
     "prepublishOnly": "pnpm run build",
     "dev": "tsc --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@solidjs/vite-plugin": "3.0.1",
@@ -54,7 +56,8 @@
     "solid-js": "2.0.4",
     "tsdown": "0.22.3",
     "typescript": "5.9.3",
-    "vite": "8.3.4"
+    "vite": "8.3.4",
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "@solidjs/web": "2.0.4",

@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "@devlusoft/devix": "workspace:*",
-    "@solidjs/web": "2.0.4",
-    "solid-js": "2.0.4"
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

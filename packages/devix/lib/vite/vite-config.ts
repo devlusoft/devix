@@ -7,6 +7,6 @@ export function createViteConfig(root: string, options: ViteOptions): InlineConf
     ...options,
     root,
     configFile: false,
-    plugins: [devix(), ...(options.plugins ?? [])],
+    plugins: [devix(root), ...(options.plugins ?? [])],
   }
 }

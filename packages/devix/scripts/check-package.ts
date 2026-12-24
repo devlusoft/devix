@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import devix from '../package.json' with { type: 'json' }
@@ -50,6 +50,16 @@ export function listener(request, response) {
   if (request.method === 'HEAD') return response.end()
   response.write('started ')
   setTimeout(() => response.end('finished'), 2000)
+}
+`
+
+const EXAMPLE_PAGE = `export default function ExamplePage() {
+  return <h1>Ejemplo</h1>
+}
+`
+
+const PAGE_WITHOUT_DEFAULT_EXPORT = `export function ExamplePage() {
+  return <h1>Ejemplo</h1>
 }
 `
 
@@ -157,11 +167,42 @@ async function assertPluginRan(): Promise<void> {
   assert.equal(await response.text(), 'from the plugin')
 }
 
+async function waitForPage(url: string, status: number, content: RegExp): Promise<void> {
+  let received = ''
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const response = await fetch(url)
+    const html = await response.text()
+    if (response.status === status && content.test(html)) return
+    received = `${response.status}\n${html}`
+    await setTimeout(100)
+  }
+  throw new Error(`${url} did not respond ${status} with ${content}. Last response: ${received}`)
+}
+
+async function assertPageChangesArePublished(project: string): Promise<void> {
+  const url = `${ORIGIN}/example`
+  const page = join(project, 'app/example/page.tsx')
+  await waitForPage(url, 404, /404 \| Not Found/)
+
+  mkdirSync(dirname(page))
+  writeFileSync(page, EXAMPLE_PAGE)
+  await waitForPage(url, 200, /Ejemplo/)
+
+  writeFileSync(page, PAGE_WITHOUT_DEFAULT_EXPORT)
+  await waitForPage(url, 500, /app\/example\/page\.tsx must export its component as default/)
+
+  writeFileSync(page, EXAMPLE_PAGE)
+  await waitForPage(url, 200, /Ejemplo/)
+
+  rmSync(dirname(page), { recursive: true })
+  await waitForPage(url, 404, /404 \| Not Found/)
+}
+
 async function assertBuildIsServed(): Promise<void> {
   const page = await fetch(ORIGIN)
   const html = await page.text()
   assert.equal(page.status, 200)
-  assert.match(html, /Peras: 10/)
+  assert.match(html, /Manzanas: 0/)
 
   const script = /src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1]
   assert.ok(script, 'the page does not load a script from /assets')
@@ -189,7 +230,10 @@ const production = join(directory, 'production')
 try {
   createProject(project)
   assertExportedFilesExist(project)
-  await withServer(project, 'dev', assertPluginRan)
+  await withServer(project, 'dev', async () => {
+    await assertPluginRan()
+    await assertPageChangesArePublished(project)
+  })
 
   pnpm(project, 'exec', 'devix', 'build')
   deploy(project, production)

@@ -161,7 +161,7 @@ async function assertBuildIsServed(): Promise<void> {
   const page = await fetch(ORIGIN)
   const html = await page.text()
   assert.equal(page.status, 200)
-  assert.match(html, /Peras: 10/)
+  assert.match(html, /Manzanas: 0/)
 
   const script = /src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1]
   assert.ok(script, 'the page does not load a script from /assets')

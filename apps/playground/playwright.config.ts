@@ -6,7 +6,7 @@ const START_URL = 'http://localhost:4100'
 export default defineConfig({
   testDir: 'tests',
   projects: [
-    { name: 'dev', use: { baseURL: DEV_URL }, grep: /GET \// },
+    { name: 'dev', use: { baseURL: DEV_URL } },
     { name: 'start', use: { baseURL: START_URL } },
   ],
   webServer: [

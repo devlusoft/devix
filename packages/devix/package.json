@@ -24,7 +24,6 @@
   "files": [
     "bin",
     "dist",
-    "lib/client",
     "lib/server",
     "lib/shared",
     "!lib/**/*.test.*"
@@ -62,6 +61,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "2.31.0",
+    "@solidjs/router": "2.0.1",
     "@solidjs/web": "2.0.6",
     "@types/node": "25.5.0",
     "solid-js": "2.0.6",
@@ -71,6 +71,7 @@
     "vitest": "5.1.2"
   },
   "peerDependencies": {
+    "@solidjs/router": "2.0.1",
     "@solidjs/web": "2.0.6",
     "solid-js": "2.0.6",
     "vite": "8.3.4"

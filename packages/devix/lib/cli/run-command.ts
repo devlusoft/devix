@@ -6,6 +6,7 @@ const commands = new Map<string, Command>([
   ['dev', async (root) => (await import('./dev')).dev(root)],
   ['build', async (root) => (await import('./build')).build(root)],
   ['start', async (root) => (await import('./start')).start(root)],
+  ['typegen', async (root) => (await import('./typegen')).typegen(root)],
 ])
 
 export async function runCommand(name: string | undefined, root: string): Promise<CommandResult> {

@@ -1,14 +1,8 @@
-import { type RouteSectionProps, createRouter } from '@solidjs/router'
-import { fileRoutes } from '@solidjs/router/fs'
+import type { RouteSectionProps } from '@solidjs/router'
 import { httpStatus, isServer } from '@solidjs/web'
 import type { JSX } from '@solidjs/web/jsx-runtime'
 import { Show, isHydrating, onSettled } from 'solid-js'
-import { pageRoutes } from 'virtual:devix/routes'
-
-const Router = createRouter({
-  routes: fileRoutes(pageRoutes),
-  base: import.meta.env.BASE_URL,
-})
+import { Router } from './router'
 
 function hasPage(pathname: string): boolean {
   return Router.match(`http://localhost${pathname}`).length > 0

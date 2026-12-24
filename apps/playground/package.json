@@ -7,6 +7,7 @@
     "dev": "devix dev",
     "build": "devix build",
     "start": "devix start",
+    "typegen": "devix typegen",
     "typecheck": "tsc --noEmit",
     "test:browser": "playwright test"
   },

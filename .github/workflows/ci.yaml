@@ -35,6 +35,9 @@ jobs:
       - name: Build devix
         run: pnpm build
 
+      - name: Generate route types
+        run: pnpm typegen
+
       - name: Lint
         run: pnpm lint
 

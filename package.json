@@ -7,6 +7,7 @@
   "scripts": {
     "build": "pnpm --filter @devlusoft/devix build",
     "dev": "pnpm --filter playground dev",
+    "typegen": "pnpm --filter playground typegen",
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint",
     "fmt": "oxfmt",

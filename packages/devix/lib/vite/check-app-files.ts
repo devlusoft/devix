@@ -1,15 +1,16 @@
 import { globSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { analyzeModule, getExportName, stripRouteGroups } from 'filesystem-routing'
-import { APP_DIRECTORY, toRoutePath } from './app-routes'
+import { APP_DIRECTORY } from './app-routes'
 
 const ROUTE_FILES = ['**/page.tsx', '**/layout.tsx']
 const DOCUMENT_FILE = 'document.tsx'
 const RESERVED_EXPORTS = ['route', 'metadata']
+const PARAMETER_FOLDER = /^\[(?:\.\.\.)?([\w-]+)\]$/
 
 export type AppFilesResult = { ok: true } | { ok: false; error: string }
 
-function findAppFiles(root: string, patterns: string[]): string[] {
+export function findAppFiles(root: string, patterns: string[]): string[] {
   return globSync(patterns, { cwd: join(root, APP_DIRECTORY) })
     .map((file) => `${APP_DIRECTORY}/${file.split(sep).join('/')}`)
     .sort()
@@ -33,16 +34,46 @@ function reservedExports(root: string, files: string[]): string[] {
   )
 }
 
-function bracketFolders(files: string[]): string[] {
-  return files
-    .filter((file) => /[[\]]/.test(file))
-    .map((file) => `${file} is in a folder with brackets, but URL parameters are not available yet`)
+export function parentFolders(file: string): string[] {
+  return file.split('/').slice(1, -1)
+}
+
+export function parameterName(folder: string): string | undefined {
+  return PARAMETER_FOLDER.exec(folder)?.[1]
+}
+
+function invalidParameters(files: string[]): string[] {
+  return files.flatMap((file) =>
+    parentFolders(file)
+      .filter((folder) => /[[\]]/.test(folder) && !PARAMETER_FOLDER.test(folder))
+      .map((folder) => `${file} is in ${folder}, but only [name] and [...name] are valid`),
+  )
+}
+
+function foldersInsideCatchAll(files: string[]): string[] {
+  return files.flatMap((file) =>
+    parentFolders(file)
+      .slice(0, -1)
+      .filter((folder) => folder.startsWith('[...') && PARAMETER_FOLDER.test(folder))
+      .map((folder) => `${file} is inside ${folder}, which must be the last folder of its route`),
+  )
+}
+
+function repeatedParameters(files: string[]): string[] {
+  return files.flatMap((file) => {
+    const names = parentFolders(file).flatMap((folder) => parameterName(folder) ?? [])
+    const repeated = new Set(names.filter((name, index) => names.indexOf(name) !== index))
+    return [...repeated].map((name) => `${file} repeats the parameter ${name}`)
+  })
 }
 
 function publishedUrl(page: string): string {
-  const routeFile = page.slice(APP_DIRECTORY.length, -'.tsx'.length)
-  const url = stripRouteGroups(toRoutePath(routeFile) ?? routeFile)
-  return url === '/' ? url : url.replace(/\/$/, '')
+  const folder = page.slice(APP_DIRECTORY.length, -'/page.tsx'.length)
+  const url = stripRouteGroups(folder)
+    .replace(/\[\.\.\.[\w-]+\]/g, '[...]')
+    .replace(/\[[\w-]+\]/g, '[]')
+    .replace(/\/$/, '')
+  return url === '' ? '/' : url
 }
 
 function repeatedUrls(files: string[]): string[] {
@@ -59,7 +90,9 @@ export function checkAppFiles(root: string): AppFilesResult {
   const problems = [
     ...missingDefaultExports(root, [...documentFiles, ...routeFiles]),
     ...reservedExports(root, routeFiles),
-    ...bracketFolders(routeFiles),
+    ...invalidParameters(routeFiles),
+    ...foldersInsideCatchAll(routeFiles),
+    ...repeatedParameters(routeFiles),
     ...repeatedUrls(routeFiles),
   ]
   return problems.length === 0 ? { ok: true } : { ok: false, error: problems.join('\n') }

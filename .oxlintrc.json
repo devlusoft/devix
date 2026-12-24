@@ -116,7 +116,7 @@
             "patterns": [
               {
                 "regex": "^(\\.{1,2}/(.*/)?(client|server|vite)(/|$)|vite(/|$)|@solidjs/vite-plugin(/|$)|@devlusoft/devix(/(config|vite))?$)",
-                "message": "devix start runs without Vite. Only lib/cli/build.ts and lib/cli/dev.ts can import it."
+                "message": "devix start runs without Vite. Only lib/cli/build.ts, lib/cli/dev.ts and lib/cli/typegen.ts can import from lib/vite."
               }
             ]
           }
@@ -124,7 +124,11 @@
       }
     },
     {
-      "files": ["packages/devix/lib/cli/build.ts", "packages/devix/lib/cli/dev.ts"],
+      "files": [
+        "packages/devix/lib/cli/build.ts",
+        "packages/devix/lib/cli/dev.ts",
+        "packages/devix/lib/cli/typegen.ts"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",

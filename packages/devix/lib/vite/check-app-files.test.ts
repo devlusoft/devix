@@ -55,19 +55,60 @@ describe('checkAppFiles', () => {
     })
   })
 
-  test('rejects a folder with brackets', () => {
-    const root = createProject({ 'app/products/[id]/page.tsx': COMPONENT })
+  test('accepts parameters next to fixed pages', () => {
+    const root = createProject({
+      'app/docs/[...path]/layout.tsx': COMPONENT,
+      'app/docs/[...path]/page.tsx': COMPONENT,
+      'app/docs/page.tsx': COMPONENT,
+      'app/products/[product-id]/reviews/[review_id]/page.tsx': COMPONENT,
+      'app/products/new/page.tsx': COMPONENT,
+    })
 
-    expect(checkAppFiles(root)).toEqual({
+    expect(checkAppFiles(root)).toEqual({ ok: true })
+  })
+
+  test.each([
+    ['app/products/[[id]]/page.tsx', '[[id]]'],
+    ['app/products/item-[id]/page.tsx', 'item-[id]'],
+    ['app/products/[id]/item-[id]/layout.tsx', 'item-[id]'],
+    ['app/products/[]/page.tsx', '[]'],
+    ['app/products/[id?]/page.tsx', '[id?]'],
+    ['app/docs/[[...path]]/page.tsx', '[[...path]]'],
+    ['app/([id])/page.tsx', '([id])'],
+  ])('rejects %s because %s is not a valid parameter', (file, folder) => {
+    expect(checkAppFiles(createProject({ [file]: COMPONENT }))).toEqual({
       ok: false,
-      error:
-        'app/products/[id]/page.tsx is in a folder with brackets, but URL parameters are not available yet',
+      error: `${file} is in ${folder}, but only [name] and [...name] are valid`,
     })
   })
 
   test.each([
+    'app/docs/[...path]/edit/page.tsx',
+    'app/docs/[...path]/(group)/page.tsx',
+    'app/docs/[...path]/edit/layout.tsx',
+  ])('rejects %s because it is inside a catch-all', (file) => {
+    expect(checkAppFiles(createProject({ [file]: COMPONENT }))).toEqual({
+      ok: false,
+      error: `${file} is inside [...path], which must be the last folder of its route`,
+    })
+  })
+
+  test.each(['app/[id]/products/[id]/page.tsx', 'app/[id]/docs/[...id]/page.tsx'])(
+    'rejects %s because it repeats a parameter',
+    (file) => {
+      expect(checkAppFiles(createProject({ [file]: COMPONENT }))).toEqual({
+        ok: false,
+        error: `${file} repeats the parameter id`,
+      })
+    },
+  )
+
+  test.each([
     ['app/(shop)/about/page.tsx', 'app/(site)/about/page.tsx', '/about'],
     ['app/(site)/page.tsx', 'app/page.tsx', '/'],
+    ['app/products/[id]/page.tsx', 'app/products/[slug]/page.tsx', '/products/[]'],
+    ['app/[id]/edit/page.tsx', 'app/[slug]/edit/page.tsx', '/[]/edit'],
+    ['app/docs/[...all]/page.tsx', 'app/docs/[...path]/page.tsx', '/docs/[...]'],
   ])('rejects %s and %s because both publish %s', (first, second, url) => {
     const root = createProject({ [first]: COMPONENT, [second]: COMPONENT })
 

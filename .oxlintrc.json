@@ -67,7 +67,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.{1,2}/(.*/)?(cli|server|vite)(/|$)|virtual:devix/wake-boot$|@devlusoft/devix(/(config|vite))?$)",
+                "regex": "^(\\.{1,2}/(.*/)?(cli|server|vite)(/|$)|@devlusoft/devix(/(config|vite))?$)",
                 "message": "lib/client must not import from lib/cli, lib/server or lib/vite. Move shared code to lib/shared."
               }
             ]
@@ -99,7 +99,7 @@
           {
             "patterns": [
               {
-                "regex": "^(\\.{1,2}/(.*/)?(cli|client|server|vite)(/|$)|virtual:devix/wake-boot$|@devlusoft/devix(/(config|vite))?$)",
+                "regex": "^(\\.{1,2}/(.*/)?(cli|client|server|vite)(/|$)|@devlusoft/devix(/(config|vite))?$)",
                 "message": "lib/shared must not import from lib/cli, lib/client, lib/server or lib/vite."
               }
             ]

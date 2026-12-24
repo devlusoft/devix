@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { createRouter } from '@solidjs/router'
 import { type RouteTreeEntry, buildRouteTree } from 'filesystem-routing'
 import { describe, expect, onTestFinished, test } from 'vitest'
 import { AppRoutes } from './app-routes'
@@ -35,6 +36,9 @@ describe('AppRoutes', () => {
     ['app/page.tsx', '/'],
     ['app/products/page.tsx', '/products/'],
     ['app/(site)/about/page.tsx', '/about/'],
+    ['app/products/[id]/page.tsx', '/products/:id/'],
+    ['app/docs/[...path]/page.tsx', '/docs/*path'],
+    ['app/[...path]/page.tsx', '/*path'],
   ])('publishes %s at %s', async (file, path) => {
     expect(await routeTree([file])).toEqual([{ path }])
   })
@@ -78,6 +82,27 @@ describe('AppRoutes', () => {
     ])
 
     expect(tree).toEqual([{ path: '/' }, { path: '/', children: [{ path: '/about/' }] }])
+  })
+
+  test.each([
+    ['/products/7', { id: '7' }],
+    ['/products/ni%C3%B1o', { id: 'niño' }],
+    ['/products/new', {}],
+    ['/docs/a/b/c', { path: 'a/b/c' }],
+    ['/docs', { path: '' }],
+  ])('matches %s inside the layouts of its folders', async (url, params) => {
+    const routes = await routeTree([
+      'app/docs/[...path]/layout.tsx',
+      'app/docs/[...path]/page.tsx',
+      'app/products/[id]/layout.tsx',
+      'app/products/[id]/page.tsx',
+      'app/products/layout.tsx',
+      'app/products/new/page.tsx',
+    ])
+
+    const page = createRouter({ routes }).match(url).at(-1)
+
+    expect(page?.params).toEqual(params)
   })
 
   test('does not publish a layout without pages', async () => {

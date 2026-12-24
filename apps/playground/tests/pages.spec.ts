@@ -5,6 +5,10 @@ const PAGES = [
   { url: '/products', heading: 'Productos' },
   { url: '/products/', heading: 'Productos' },
   { url: '/products/new', heading: 'Nuevo producto' },
+  { url: '/products/7', heading: 'Producto 7' },
+  { url: '/products/ni%C3%B1o', heading: 'Producto niño' },
+  { url: '/docs', heading: 'Documentos' },
+  { url: '/docs/a/b/c', heading: 'Documento a/b/c' },
   { url: '/about', heading: 'Acerca de devix' },
 ]
 
@@ -57,11 +61,19 @@ test('/products arrives with the content of its nested layout', async ({ request
   expect(await response.text()).toContain('Carrito: 0')
 })
 
-test('a file next to a page has no URL', async ({ request }) => {
-  const response = await request.get('/products/product-table')
+test('a file that is not a page has no URL', async ({ request }) => {
+  const response = await request.get('/components/counter')
 
   expect(response.status()).toBe(404)
-  expect(await response.text()).not.toContain('Cuaderno')
+  expect(await response.text()).toContain('404 | Not Found')
+})
+
+test('a file next to a page with a parameter is not exposed', async ({ request }) => {
+  const response = await request.get('/products/product-table')
+  const html = await response.text()
+
+  expect(html).toContain('>Producto product-table</h1>')
+  expect(html).not.toContain('Cuaderno')
 })
 
 test('a URL with a doubled slash has no page', async ({ request }) => {
@@ -95,23 +107,46 @@ test('navigating and going back keep the state of the shared layout', async ({ p
   await expect(page.getByRole('button', { name: 'Carrito: 1' })).toBeVisible()
 })
 
-for (const href of ['/products/product-table', '/products/product-table#stock']) {
+test('a link to a product opens its page and keeps the shared layout', async ({ page }) => {
+  await page.goto('/products')
+  await addToCart(page)
+
+  await page.getByRole('link', { name: 'Ver producto 7' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Producto 7' })).toBeVisible()
+  await expect(page).toHaveURL('/products/7')
+  await expect(page.getByRole('button', { name: 'Carrito: 1' })).toBeVisible()
+})
+
+test('links open the docs with an empty path and with several segments', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByRole('link', { name: 'Documentos' }).click()
+  await expect(page.getByRole('heading', { name: 'Documentos' })).toBeVisible()
+  await expect(page).toHaveURL('/docs')
+
+  await page.getByRole('link', { name: 'Documento de ejemplo' }).click()
+  await expect(page.getByRole('heading', { name: 'Documento a/b/c' })).toBeVisible()
+  await expect(page).toHaveURL('/docs/a/b/c')
+})
+
+for (const href of ['/components/counter', '/components/counter#total']) {
   test(`a link to ${href}, which has no page, loads from the server`, async ({ page }) => {
     await page.goto('/products')
     await addToCart(page)
     await page.evaluate((target) => {
       const link = document.createElement('a')
       link.href = target
-      link.textContent = 'Tabla'
+      link.textContent = 'Contador'
       document.body.append(link)
     }, href)
 
     const loaded = page.waitForResponse(
       (response) =>
         response.request().isNavigationRequest() &&
-        new URL(response.url()).pathname === '/products/product-table',
+        new URL(response.url()).pathname === '/components/counter',
     )
-    await page.getByRole('link', { name: 'Tabla' }).click()
+    await page.getByRole('link', { name: 'Contador' }).click()
 
     expect((await loaded).status()).toBe(404)
     await expect(page.getByRole('heading', { name: '404 | Not Found' })).toBeVisible()

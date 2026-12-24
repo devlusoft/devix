@@ -3,14 +3,28 @@ import { PageFileSystemRouter, type RouteManifestEntry } from 'filesystem-routin
 
 export const APP_DIRECTORY = 'app'
 
-export function toRoutePath(routeFile: string): string | undefined {
-  if (routeFile.endsWith('/page')) return routeFile.slice(0, -'page'.length)
-  if (routeFile.endsWith('/layout')) return routeFile.slice(0, -'/layout'.length)
+const PARAMETER_FOLDER = /\[([\w-]+)\]/g
+const CATCH_ALL_FOLDER = /\/(\[\.\.\.([\w-]+)\])$/
+const PAGE_PATH = /\/(?:\*[\w-]+)?$/
+
+function toLayoutPath(folder: string): string {
+  return folder.replace(CATCH_ALL_FOLDER, '/($1)').replace(PARAMETER_FOLDER, ':$1')
+}
+
+function toPagePath(folder: string): string {
+  const catchAllName = CATCH_ALL_FOLDER.exec(folder)?.[2]
+  const layoutPath = toLayoutPath(folder)
+  return catchAllName === undefined ? `${layoutPath}/` : `${layoutPath}/*${catchAllName}`
+}
+
+function toRoutePath(routeFile: string): string | undefined {
+  if (routeFile.endsWith('/page')) return toPagePath(routeFile.slice(0, -'/page'.length))
+  if (routeFile.endsWith('/layout')) return toLayoutPath(routeFile.slice(0, -'/layout'.length))
   return undefined
 }
 
 function isPage(route: RouteManifestEntry): boolean {
-  return route.path.endsWith('/')
+  return PAGE_PATH.test(route.path)
 }
 
 export class AppRoutes extends PageFileSystemRouter {

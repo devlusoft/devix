@@ -4,10 +4,10 @@ Este monorepo contiene los paquetes oficiales del framework **devix** y su ecosi
 
 ## Paquetes
 
-| Paquete                                   | Descripción                                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------------------ |
-| [`@devlusoft/devix`](./packages/devix)    | Framework sobre Solid 2 y Vite, con `devix dev`, `devix build` y `devix start` |
-| [`create-devix`](./packages/create-devix) | Scaffolder oficial para crear nuevos proyectos devix (`npm create devix`).     |
+| Paquete                                   | Descripción                                                                                     |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [`@devlusoft/devix`](./packages/devix)    | Framework sobre Solid 2 y Vite, con `devix dev`, `devix build`, `devix start` y `devix typegen` |
+| [`create-devix`](./packages/create-devix) | Scaffolder oficial para crear nuevos proyectos devix (`npm create devix`).                      |
 
 ## Desarrollo
 
@@ -15,8 +15,9 @@ Requiere Node >= 22.18, pnpm 12.
 
 ```bash
 pnpm install           # instala dependencias de todo el workspace
-pnpm typecheck         # typecheck del framework y del playground
 pnpm build             # compila el framework
+pnpm typegen           # genera los tipos de las rutas del playground
+pnpm typecheck         # typecheck del framework y del playground
 pnpm dev               # arranca el dev server del framework
 ```
 

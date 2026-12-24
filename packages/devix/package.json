@@ -24,16 +24,11 @@
   "files": [
     "bin",
     "dist",
-    "lib/server",
     "lib/shared",
     "!lib/**/*.test.*"
   ],
   "type": "module",
   "exports": {
-    ".": {
-      "types": "./lib/server/wake.tsx",
-      "solid": "./lib/server/wake.tsx"
-    },
     "./config": {
       "types": "./dist/vite/config.d.ts",
       "default": "./dist/vite/config.js"
@@ -54,9 +49,7 @@
   },
   "dependencies": {
     "@solidjs/vite-plugin": "3.0.1",
-    "entities": "9.0.0",
     "filesystem-routing": "0.5.0",
-    "magic-string": "1.4.5",
     "valibot": "1.6.0"
   },
   "devDependencies": {

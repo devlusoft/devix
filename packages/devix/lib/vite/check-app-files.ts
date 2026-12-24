@@ -10,7 +10,7 @@ const PARAMETER_FOLDER = /^\[(?:\.\.\.)?([\w-]+)\]$/
 
 export type AppFilesResult = { ok: true } | { ok: false; error: string }
 
-function findAppFiles(root: string, patterns: string[]): string[] {
+export function findAppFiles(root: string, patterns: string[]): string[] {
   return globSync(patterns, { cwd: join(root, APP_DIRECTORY) })
     .map((file) => `${APP_DIRECTORY}/${file.split(sep).join('/')}`)
     .sort()
@@ -34,8 +34,12 @@ function reservedExports(root: string, files: string[]): string[] {
   )
 }
 
-function parentFolders(file: string): string[] {
+export function parentFolders(file: string): string[] {
   return file.split('/').slice(1, -1)
+}
+
+export function parameterName(folder: string): string | undefined {
+  return PARAMETER_FOLDER.exec(folder)?.[1]
 }
 
 function invalidParameters(files: string[]): string[] {
@@ -57,7 +61,7 @@ function foldersInsideCatchAll(files: string[]): string[] {
 
 function repeatedParameters(files: string[]): string[] {
   return files.flatMap((file) => {
-    const names = parentFolders(file).flatMap((folder) => PARAMETER_FOLDER.exec(folder)?.[1] ?? [])
+    const names = parentFolders(file).flatMap((folder) => parameterName(folder) ?? [])
     const repeated = new Set(names.filter((name, index) => names.indexOf(name) !== index))
     return [...repeated].map((name) => `${file} repeats the parameter ${name}`)
   })

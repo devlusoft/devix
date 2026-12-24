@@ -1,7 +1,7 @@
 import { basename, join } from 'node:path'
 import { type ViteDevServer, normalizePath } from 'vite'
 import { APP_DIRECTORY } from './app-routes'
-import { checkAppFiles } from './check-app-files'
+import { writeRouteTypes } from './route-types'
 
 const CHECKED_FILES = ['page.tsx', 'layout.tsx', 'document.tsx']
 
@@ -10,9 +10,9 @@ function isCheckedFile(root: string, file: string): boolean {
   return CHECKED_FILES.includes(basename(file)) && normalizePath(file).startsWith(`${app}/`)
 }
 
-function findProblems(root: string): string | undefined {
+function updateTypes(root: string): string | undefined {
   try {
-    const result = checkAppFiles(root)
+    const result = writeRouteTypes(root)
     return result.ok ? '' : result.error
   } catch {
     return undefined
@@ -28,11 +28,11 @@ function reloadRoutes(server: ViteDevServer, routesModule: string): void {
 }
 
 export function watchAppFiles(server: ViteDevServer, root: string, routesModule: string): void {
-  let reported = findProblems(root)
+  let reported = updateTypes(root)
 
   const recheck = (file: string): void => {
     if (!isCheckedFile(root, file)) return
-    const problems = findProblems(root)
+    const problems = updateTypes(root)
     if (problems === undefined || problems === reported) return
     reported = problems
     reloadRoutes(server, routesModule)

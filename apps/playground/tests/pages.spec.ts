@@ -118,6 +118,17 @@ test('a link to a product opens its page and keeps the shared layout', async ({ 
   await expect(page.getByRole('button', { name: 'Carrito: 1' })).toBeVisible()
 })
 
+test('a link to a product encodes its id', async ({ page }) => {
+  await page.goto('/products')
+  const link = page.getByRole('link', { name: 'Ver producto a b' })
+  await expect(link).toHaveAttribute('href', '/products/a%20b')
+
+  await link.click()
+
+  await expect(page.getByRole('heading', { name: 'Producto a b' })).toBeVisible()
+  await expect(page).toHaveURL('/products/a%20b')
+})
+
 test('links open the docs with an empty path and with several segments', async ({ page }) => {
   await page.goto('/')
 

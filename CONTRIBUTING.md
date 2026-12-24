@@ -16,6 +16,7 @@ Toda contribución entra por PR y se abre contra `next`.
 ```bash
 pnpm fmt            # da formato; CI lo revisa con pnpm fmt:check
 pnpm build
+pnpm typegen        # genera los tipos de las rutas; lint y typecheck los usan
 pnpm lint
 pnpm typecheck
 pnpm test

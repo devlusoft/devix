@@ -64,6 +64,13 @@ test('a file next to a page has no URL', async ({ request }) => {
   expect(await response.text()).not.toContain('Cuaderno')
 })
 
+test('a URL with a doubled slash has no page', async ({ request }) => {
+  const response = await request.get('/products//new')
+
+  expect(response.status()).toBe(404)
+  expect(await response.text()).toContain('404 | Not Found')
+})
+
 test('the counter in / adds 1 with each click', async ({ page }) => {
   await page.goto('/')
 
@@ -88,29 +95,32 @@ test('navigating and going back keep the state of the shared layout', async ({ p
   await expect(page.getByRole('button', { name: 'Carrito: 1' })).toBeVisible()
 })
 
-test('a link without a page loads from the server', async ({ page }) => {
-  await page.goto('/products')
-  await addToCart(page)
-  await page.evaluate(() => {
-    const link = document.createElement('a')
-    link.href = '/products/product-table'
-    link.textContent = 'Tabla'
-    document.body.append(link)
+for (const href of ['/products/product-table', '/products/product-table#stock']) {
+  test(`a link to ${href}, which has no page, loads from the server`, async ({ page }) => {
+    await page.goto('/products')
+    await addToCart(page)
+    await page.evaluate((target) => {
+      const link = document.createElement('a')
+      link.href = target
+      link.textContent = 'Tabla'
+      document.body.append(link)
+    }, href)
+
+    const loaded = page.waitForResponse(
+      (response) =>
+        response.request().isNavigationRequest() &&
+        new URL(response.url()).pathname === '/products/product-table',
+    )
+    await page.getByRole('link', { name: 'Tabla' }).click()
+
+    expect((await loaded).status()).toBe(404)
+    await expect(page.getByRole('heading', { name: '404 | Not Found' })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+
+    await page.goBack()
+    await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible()
   })
-
-  const loaded = page.waitForResponse(
-    (response) =>
-      response.request().isNavigationRequest() &&
-      response.url().endsWith('/products/product-table'),
-  )
-  await page.getByRole('link', { name: 'Tabla' }).click()
-
-  expect((await loaded).status()).toBe(404)
-  await expect(page.getByRole('heading', { name: '404 | Not Found' })).toBeVisible()
-
-  await page.goBack()
-  await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible()
-})
+}
 
 test('/ does not download the JavaScript of /products', async ({ page }) => {
   expect(await downloadedScripts(page, '/')).not.toContain('Cuaderno')

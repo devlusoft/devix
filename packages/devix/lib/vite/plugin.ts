@@ -6,6 +6,7 @@ import { fileRoutes } from 'filesystem-routing/vite'
 import { type PluginOption, normalizePath } from 'vite'
 import { AppRoutes } from './app-routes'
 import { ENV_CHECK_FILE, ENV_SCHEMA_FILE, hasEnvFile, writeEnvFiles } from './env-files'
+import { writeEnvTypes } from './env-types'
 import { writeRouteTypes } from './route-types'
 import { watchAppFiles } from './watch-app-files'
 
@@ -33,6 +34,7 @@ export function devix(root: string = process.cwd()): PluginOption[] {
         for (const file of [APP_FILE, ROUTER_FILE]) {
           copyFileSync(join(SHARED_SOURCE, file), join(generated, file))
         }
+        writeEnvTypes(root)
         if (validatesEnv) writeEnvFiles(root, SHARED_SOURCE)
       },
       buildStart() {

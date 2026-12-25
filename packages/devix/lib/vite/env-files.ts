@@ -1,10 +1,11 @@
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeGeneratedFile } from './write-generated-file'
 
-const ENV_FILE = 'env.ts'
 const VALIDATORS_FILE = 'env-schema.ts'
 const GENERATED_DIRECTORY = '.devix/env'
 
+export const ENV_FILE = 'env.ts'
 export const ENV_SCHEMA_FILE = `${GENERATED_DIRECTORY}/schema.ts`
 export const ENV_CHECK_FILE = `${GENERATED_DIRECTORY}/check.ts`
 
@@ -29,9 +30,8 @@ export function hasEnvFile(root: string): boolean {
 }
 
 export function writeEnvFiles(root: string, sharedSource: string): void {
-  const directory = join(root, GENERATED_DIRECTORY)
-  mkdirSync(directory, { recursive: true })
-  copyFileSync(join(sharedSource, VALIDATORS_FILE), join(directory, VALIDATORS_FILE))
-  writeFileSync(join(root, ENV_SCHEMA_FILE), ENV_SCHEMA)
-  writeFileSync(join(root, ENV_CHECK_FILE), ENV_CHECK)
+  const validators = readFileSync(join(sharedSource, VALIDATORS_FILE), 'utf8')
+  writeGeneratedFile(join(root, GENERATED_DIRECTORY, VALIDATORS_FILE), validators)
+  writeGeneratedFile(join(root, ENV_SCHEMA_FILE), ENV_SCHEMA)
+  writeGeneratedFile(join(root, ENV_CHECK_FILE), ENV_CHECK)
 }

@@ -210,8 +210,54 @@ function assertBuildHidesSecret(project: string, databaseUrl: string): string {
 }
 
 async function assertStarts(project: string, variables: NodeJS.ProcessEnv): Promise<void> {
-  const checkPage = () => waitForPage(`${ORIGIN}/example`, 200, new RegExp(APP_NAME))
+  const checkPage = async () => {
+    await waitForPage(`${ORIGIN}/example`, 200, new RegExp(APP_NAME))
+  }
   await withServer(project, 'start', checkPage, variables)
+}
+
+async function assertDevRecovers(project: string): Promise<void> {
+  const envFile = join(project, 'env.ts')
+  const localEnv = join(project, '.env.local')
+  const examplePage = `${ORIGIN}/example`
+  const writeVariables = (appName: string, databaseUrl: string) =>
+    writeFileSync(localEnv, `PUBLIC_APP_NAME=${appName}\nDATABASE_URL=${databaseUrl}\n`)
+
+  const assertPage = async (url: string, status: number, content: RegExp) => {
+    const html = await waitForPage(url, status, content)
+    assert.ok(!html.includes(SECRET), `${url} shows the value of DATABASE_URL`)
+  }
+
+  const checkRecovery = async (_server: ChildProcess, readOutput: () => string) => {
+    await assertPage(examplePage, 500, /DATABASE_URL: is not valid/)
+    await assertPage(ORIGIN, 500, /DATABASE_URL: is not valid/)
+
+    writeVariables(APP_NAME, DATABASE_URL)
+    await assertPage(examplePage, 200, new RegExp(APP_NAME))
+
+    writeVariables('Otra tienda', DATABASE_URL)
+    await assertPage(examplePage, 200, /Otra tienda/)
+
+    rmSync(localEnv)
+    await assertPage(ORIGIN, 500, /PUBLIC_APP_NAME: is missing/)
+
+    rmSync(envFile)
+    await assertPage(ORIGIN, 200, /Manzanas: 0/)
+
+    writeVariables(APP_NAME, DATABASE_URL)
+    writeFileSync(envFile, ENV)
+    await assertPage(examplePage, 200, new RegExp(APP_NAME))
+
+    assert.match(readOutput(), /DATABASE_URL: is not valid/)
+    assert.ok(!readOutput().includes(SECRET), 'devix dev printed the value of DATABASE_URL')
+  }
+
+  writeVariables(APP_NAME, SECRET)
+  await withServer(project, 'dev', checkRecovery, {
+    PUBLIC_APP_NAME: undefined,
+    DATABASE_URL: undefined,
+  })
+  rmSync(localEnv)
 }
 
 async function assertStartValidatesEnv(project: string): Promise<void> {
@@ -244,6 +290,7 @@ async function assertEnvIsValidated(project: string): Promise<void> {
   assert.match(assertBuildHidesSecret(project, SECRET), /DATABASE_URL: is not valid/)
   assertBuildHidesSecret(project, DATABASE_URL)
   await assertStartValidatesEnv(project)
+  await assertDevRecovers(project)
 
   writeFileSync(page, PAGE_WITH_SERVER_ENV)
   assertFails(project, 'build', /app\/example\/page\.tsx/, { PUBLIC_APP_NAME: APP_NAME })
@@ -259,7 +306,7 @@ async function assertEnvIsValidated(project: string): Promise<void> {
 async function withServer(
   project: string,
   command: 'dev' | 'start',
-  check: (server: ChildProcess) => Promise<void>,
+  check: (server: ChildProcess, readOutput: () => string) => Promise<void>,
   variables: NodeJS.ProcessEnv = {},
 ): Promise<void> {
   const executable = join(project, 'node_modules', devix.name, 'bin/devix.js')
@@ -267,12 +314,19 @@ async function withServer(
   const server = spawn(process.execPath, [executable, command], {
     cwd: project,
     env: { ...process.env, HOST, PORT, ...variables },
-    stdio: 'inherit',
+    stdio: ['ignore', 'pipe', 'pipe'],
   })
+  let output = ''
+  for (const stream of [server.stdout, server.stderr]) {
+    stream.setEncoding('utf8').on('data', (text: string) => {
+      output += text
+      process.stdout.write(text)
+    })
+  }
 
   try {
     await waitUntilListening()
-    await check(server)
+    await check(server, () => output)
   } finally {
     if (server.exitCode === null && server.signalCode === null) {
       const exited = once(server, 'exit')
@@ -287,13 +341,21 @@ async function assertPluginRan(): Promise<void> {
   assert.equal(await response.text(), 'from the plugin')
 }
 
-async function waitForPage(url: string, status: number, content: RegExp): Promise<void> {
+async function fetchPage(url: string): Promise<{ status: number; html: string } | undefined> {
+  try {
+    const response = await fetch(url)
+    return { status: response.status, html: await response.text() }
+  } catch {
+    return undefined
+  }
+}
+
+async function waitForPage(url: string, status: number, content: RegExp): Promise<string> {
   let received = ''
   for (let attempt = 0; attempt < 100; attempt++) {
-    const response = await fetch(url)
-    const html = await response.text()
-    if (response.status === status && content.test(html)) return
-    received = `${response.status}\n${html}`
+    const page = await fetchPage(url)
+    if (page?.status === status && content.test(page.html)) return page.html
+    received = page ? `${page.status}\n${page.html}` : 'no response'
     await setTimeout(100)
   }
   throw new Error(`${url} did not respond ${status} with ${content}. Last response: ${received}`)

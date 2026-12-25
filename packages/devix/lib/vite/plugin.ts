@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import solid from '@solidjs/vite-plugin'
@@ -9,6 +9,7 @@ import { ENV_CHECK_FILE, ENV_SCHEMA_FILE, hasEnvFile, writeEnvFiles } from './en
 import { writeEnvTypes } from './env-types'
 import { writeRouteTypes } from './route-types'
 import { watchAppFiles } from './watch-app-files'
+import { writeGeneratedFile } from './write-generated-file'
 
 const SHARED_SOURCE = fileURLToPath(
   new URL('./lib/shared/', import.meta.resolve('@devlusoft/devix/package.json')),
@@ -19,6 +20,7 @@ const ROUTER_FILE = 'router.ts'
 const BUILT_ENV_CHECK_FILE = 'env.js'
 const DOCUMENT = 'app/document.tsx'
 const ROUTES_MODULE = 'virtual:devix/routes'
+const CLIENT_ENV_MODULE = 'virtual:solid-env/client'
 const PATHS_MODULE = '@devlusoft/devix/routes'
 
 export function devix(root: string = process.cwd()): PluginOption[] {
@@ -30,9 +32,8 @@ export function devix(root: string = process.cwd()): PluginOption[] {
       name: 'devix',
       enforce: 'pre',
       config() {
-        mkdirSync(generated, { recursive: true })
         for (const file of [APP_FILE, ROUTER_FILE]) {
-          copyFileSync(join(SHARED_SOURCE, file), join(generated, file))
+          writeGeneratedFile(join(generated, file), readFileSync(join(SHARED_SOURCE, file), 'utf8'))
         }
         writeEnvTypes(root)
         if (validatesEnv) writeEnvFiles(root, SHARED_SOURCE)
@@ -57,6 +58,10 @@ export function devix(root: string = process.cwd()): PluginOption[] {
         if (id !== ROUTES_MODULE) return null
         const result = writeRouteTypes(root)
         return result.ok ? null : this.error(result.error)
+      },
+      transform(code, id) {
+        if (!validatesEnv || id !== ROUTES_MODULE || this.environment.mode !== 'dev') return null
+        return { code: `import '${CLIENT_ENV_MODULE}'\n${code}`, map: null }
       },
     },
     solid({

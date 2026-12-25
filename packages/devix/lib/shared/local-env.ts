@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 
-const LOCAL_ENV_FILE = '.env.local'
+export const LOCAL_ENV_FILE = '.env.local'
 
 export interface LocalEnv {
   load: () => void

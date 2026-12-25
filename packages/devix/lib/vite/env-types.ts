@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { hasEnvFile } from './env-files'
+import { writeGeneratedFile } from './write-generated-file'
 
 const TYPES_FILE = '.devix/env.d.ts'
 
@@ -36,8 +37,5 @@ export function writeEnvTypes(root: string): void {
     rmSync(file, { force: true })
     return
   }
-  if (existsSync(file) && readFileSync(file, 'utf8') === ENV_TYPES) return
-
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, ENV_TYPES)
+  writeGeneratedFile(file, ENV_TYPES)
 }

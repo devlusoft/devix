@@ -87,6 +87,11 @@ export default {
 const ENV_THAT_THROWS = `if (process.env.DATABASE_URL) throw new Error(process.env.DATABASE_URL)
 ${ENV}`
 
+const ENV_WITH_GETTER = ENV.replace(
+  'server: { DATABASE_URL: url }',
+  'get server() { throw new Error(process.env.DATABASE_URL) }',
+)
+
 const PLAYGROUND_PAGE_WITH_ENV = 'app/(site)/contact'
 const APP_NAME = 'Tienda de ejemplo'
 const SECRET = 'example-secret'
@@ -233,6 +238,9 @@ async function assertLoadErrorIsHidden(project: string): Promise<void> {
     assert.ok(!`${html}${readOutput()}`.includes(SECRET), 'devix dev shows the hidden error')
   }
   await withServer(project, 'dev', checkPage, variables)
+
+  writeFileSync(envFile, ENV_WITH_GETTER)
+  assertFails(project, 'build', message, variables)
   writeFileSync(envFile, ENV)
 }
 

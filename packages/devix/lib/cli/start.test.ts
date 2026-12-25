@@ -74,6 +74,10 @@ describe('start', () => {
 
   test.each([
     ["throw new Error('example-secret')\n", /^env\.ts could not be loaded/],
+    [
+      "export function findProblems() {\n  throw new Error('example-secret')\n}\n",
+      /^env\.ts could not be loaded/,
+    ],
     ["import 'missing-example-package'\n", /^env\.ts imports a package that is not installed/],
   ])('hides the original error of %o', async (source, message) => {
     const root = createBuiltProject()

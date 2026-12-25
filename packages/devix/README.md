@@ -129,6 +129,7 @@ export default function ContactPage() {
 - Los errores dan el nombre de la variable, nunca su valor ni el mensaje del esquema.
 - Si `env.ts` falla al cargarse, devix tampoco muestra el error original, porque puede contener un valor. Los errores de sintaxis y de tipos aparecen con `tsc --noEmit`.
 - Si el fallo está en un archivo que `env.ts` importa, guarda también `env.ts` para que `devix dev` se recupere.
+- Los errores de `devix.config.ts` sí se muestran completos: evita que incluyan un valor de `.env.local`.
 
 ## Convenciones
 

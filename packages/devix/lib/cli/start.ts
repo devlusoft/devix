@@ -25,15 +25,16 @@ interface BuiltEnvCheck {
   findProblems: (environment: NodeJS.ProcessEnv) => string[]
 }
 
-type EnvCheckResult = { ok: true; value: BuiltEnvCheck } | { ok: false; error: string }
+type ServerProblemsResult = { ok: true; value: string[] } | { ok: false; error: string }
 
 function hasErrorCode(error: unknown, code: string): boolean {
   return error instanceof Error && 'code' in error && error.code === code
 }
 
-async function loadEnvCheck(file: string): Promise<EnvCheckResult> {
+async function findServerProblems(file: string): Promise<ServerProblemsResult> {
   try {
-    return { ok: true, value: (await import(pathToFileURL(file).href)) as BuiltEnvCheck }
+    const { findProblems } = (await import(pathToFileURL(file).href)) as BuiltEnvCheck
+    return { ok: true, value: findProblems(process.env) }
   } catch (error: unknown) {
     const missingPackage = hasErrorCode(error, 'ERR_MODULE_NOT_FOUND')
     return { ok: false, error: missingPackage ? MISSING_PACKAGE_ERROR : ENV_LOAD_ERROR }
@@ -44,12 +45,10 @@ async function checkServerEnv(root: string): Promise<CommandResult> {
   const file = join(root, ENV_CHECK_FILE)
   if (!existsSync(file)) return { ok: true }
 
-  const envCheck = await loadEnvCheck(file)
-  if (!envCheck.ok) return envCheck
-
-  const problems = envCheck.value.findProblems(process.env)
-  if (problems.length === 0) return { ok: true }
-  return { ok: false, error: `Invalid environment variables\n${problems.join('\n')}` }
+  const problems = await findServerProblems(file)
+  if (!problems.ok) return problems
+  if (problems.value.length === 0) return { ok: true }
+  return { ok: false, error: `Invalid environment variables\n${problems.value.join('\n')}` }
 }
 
 async function listen(server: Server, port: number, host: string): Promise<CommandResult> {

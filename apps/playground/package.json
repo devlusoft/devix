@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "devix dev",
     "build": "devix build",
+    "build:test": "PUBLIC_APP_NAME='Tienda de ejemplo' devix build",
     "start": "devix start",
     "typegen": "devix typegen",
     "typecheck": "tsc --noEmit",
@@ -15,7 +16,8 @@
     "@devlusoft/devix": "workspace:*",
     "@solidjs/router": "2.0.1",
     "@solidjs/web": "2.0.6",
-    "solid-js": "2.0.6"
+    "solid-js": "2.0.6",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

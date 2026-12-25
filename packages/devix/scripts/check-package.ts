@@ -84,6 +84,7 @@ export default {
 }
 `
 
+const PLAYGROUND_PAGE_WITH_ENV = 'app/(site)/contact'
 const APP_NAME = 'Tienda de ejemplo'
 const SECRET = 'example-secret'
 const DATABASE_URL = `https://example.com/${SECRET}`
@@ -119,6 +120,7 @@ function createProject(project: string): void {
   pnpm(project, 'add', '--save-exact', './devix.tgz', ...peers)
   pnpm(project, 'add', '--save-dev', '--save-exact', `vite@${vite}`)
   cpSync(join(PLAYGROUND, 'app'), join(project, 'app'), { recursive: true })
+  rmSync(join(project, PLAYGROUND_PAGE_WITH_ENV), { recursive: true })
   writeFileSync(join(project, 'devix.config.ts'), CONFIG_WITH_PLUGIN)
 }
 
@@ -221,7 +223,10 @@ async function assertDevRecovers(project: string): Promise<void> {
   const localEnv = join(project, '.env.local')
   const examplePage = `${ORIGIN}/example`
   const writeVariables = (appName: string, databaseUrl: string) =>
-    writeFileSync(localEnv, `PUBLIC_APP_NAME=${appName}\nDATABASE_URL=${databaseUrl}\n`)
+    writeFileSync(
+      localEnv,
+      `PORT=${PORT}\nPUBLIC_APP_NAME=${appName}\nDATABASE_URL=${databaseUrl}\n`,
+    )
 
   const assertPage = async (url: string, status: number, content: RegExp) => {
     const html = await waitForPage(url, status, content)
@@ -254,6 +259,7 @@ async function assertDevRecovers(project: string): Promise<void> {
 
   writeVariables(APP_NAME, SECRET)
   await withServer(project, 'dev', checkRecovery, {
+    PORT: undefined,
     PUBLIC_APP_NAME: undefined,
     DATABASE_URL: undefined,
   })

@@ -32,19 +32,19 @@ Agrega los comandos a tu `package.json`:
 | `devix dev`     | Levanta el servidor de desarrollo y muestra su URL |
 | `devix build`   | Genera `dist/client` y `dist/server`               |
 | `devix start`   | Sirve ese build con Node, sin Vite                 |
-| `devix typegen` | Genera los tipos de las rutas, sin compilar        |
+| `devix typegen` | Genera los tipos del proyecto, sin compilar        |
 
 `devix build` no revisa tipos: para eso está el script `typecheck`.
 
-Agrega `dist` y `.devix` a tu `.gitignore`: devix genera las dos carpetas.
+Agrega `dist`, `.devix` y `.env.local` a tu `.gitignore`: devix genera las dos carpetas y el archivo guarda tus valores privados.
 
-### Tipos de las rutas
+### Tipos generados
 
-`devix dev`, `devix build` y `devix typegen` generan los tipos de las rutas en `.devix/routes.d.ts`. Inclúyelos en tu `tsconfig.json`:
+`devix dev`, `devix build` y `devix typegen` generan en `.devix/` los tipos de las rutas y los de las variables de entorno. Inclúyelos en tu `tsconfig.json`:
 
 ```json
 {
-  "include": [".devix/*.d.ts", "app/**/*", "devix.config.ts"]
+  "include": [".devix/*.d.ts", "app/**/*", "env.ts", "devix.config.ts"]
 }
 ```
 
@@ -64,11 +64,11 @@ export default defineConfig({
 ```
 
 - `devServer.port` es el puerto de `devix dev`. Sin configurarlo vale 3000. Si está ocupado, usa el siguiente libre.
-- `vite` acepta opciones de Vite, incluidos plugins. No admite `root`, `configFile`, `build.outDir`, `server.port` ni `server.host`, porque devix los controla.
+- `vite` acepta opciones de Vite, incluidos plugins. No admite `root`, `configFile`, `envDir`, `envPrefix`, `build.outDir`, `server.port` ni `server.host`, porque devix los controla.
 
 Node carga este archivo directamente: sus imports relativos llevan extensión (`./plugin.ts`) y no admite `enum` ni los alias de `tsconfig.json`. `devix dev` lo lee al arrancar: reinícialo después de cambiarlo.
 
-`devix start` no lee `devix.config.ts`. El puerto y la dirección salen del entorno:
+`devix start` no lee `devix.config.ts`. El puerto y la dirección salen del entorno o de `.env.local`:
 
 | Variable | `devix dev`                     | `devix start`                 |
 | -------- | ------------------------------- | ----------------------------- |
@@ -76,6 +76,55 @@ Node carga este archivo directamente: sus imports relativos llevan extensión (`
 | `HOST`   | Sin definirla, vale `localhost` | Sin definirla, vale `0.0.0.0` |
 
 Al recibir `SIGTERM`, `devix start` termina las peticiones en curso y sale. Si pasan 10 segundos, sale con código 1.
+
+## Variables de entorno
+
+`env.ts` es opcional y va en la raíz del proyecto. Declara cada variable con un esquema de [Standard Schema](https://standardschema.dev), como los de Valibot, Zod o ArkType:
+
+```ts
+import * as v from 'valibot'
+
+export default {
+  server: {
+    DATABASE_URL: v.pipe(v.string(), v.url()),
+  },
+  client: {
+    PUBLIC_APP_NAME: v.pipe(v.string(), v.nonEmpty()),
+  },
+}
+```
+
+La librería de esquemas va en `dependencies`, porque `devix start` la usa en producción.
+
+Los valores van en `.env.local`:
+
+```bash
+DATABASE_URL="https://db.example.com/shop"
+PUBLIC_APP_NAME="Tienda de ejemplo"
+```
+
+Una variable ya definida en el entorno gana sobre la del archivo. devix no lee otros archivos `.env` ni reemplaza `$NOMBRE` dentro de un valor. Sube a Git un `.env.example` con valores inventados, nunca `.env.local`.
+
+Se leen con tipos desde dos módulos:
+
+```tsx
+import { env } from 'virtual:solid-env/client'
+
+export default function ContactPage() {
+  return <h1>Contacto de {env.PUBLIC_APP_NAME}</h1>
+}
+```
+
+| Grupo    | Módulo                     | Se valida en  | Cambiar el valor                  |
+| -------- | -------------------------- | ------------- | --------------------------------- |
+| `client` | `virtual:solid-env/client` | `devix build` | Pide compilar de nuevo            |
+| `server` | `virtual:solid-env/server` | `devix start` | Basta con reiniciar `devix start` |
+
+- Las variables de `client` son públicas: su nombre empieza con `PUBLIC_` y su valor queda en el JavaScript del navegador.
+- Las de `server` no pueden empezar con `PUBLIC_` y sus esquemas son síncronos. Importar su módulo desde una página, un layout o un componente detiene `devix build`.
+- `devix build` y `devix start` terminan con código 1 si una variable falta o no es válida. En `devix build`, las de `server` solo muestran un aviso.
+- `devix dev` valida los dos grupos, muestra el error en la terminal y en el navegador, y se recupera al guardar `.env.local` o `env.ts`. Un cambio de `PORT` o `HOST` pide volver a ejecutarlo.
+- Los errores dan el nombre de la variable, nunca su valor ni el mensaje del esquema.
 
 ## Convenciones
 

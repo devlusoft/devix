@@ -75,6 +75,8 @@ Node carga este archivo directamente: sus imports relativos llevan extensión (`
 | `PORT`   | Gana sobre `devServer.port`     | Sin definirla, vale 3000      |
 | `HOST`   | Sin definirla, vale `localhost` | Sin definirla, vale `0.0.0.0` |
 
+`HOST` acepta un nombre de host o una IP.
+
 Al recibir `SIGTERM`, `devix start` termina las peticiones en curso y sale. Si pasan 10 segundos, sale con código 1.
 
 ## Variables de entorno
@@ -125,6 +127,8 @@ export default function ContactPage() {
 - `devix build` y `devix start` terminan con código 1 si una variable falta o no es válida. En `devix build`, las de `server` solo muestran un aviso.
 - `devix dev` valida los dos grupos, muestra el error en la terminal y en el navegador, y se recupera al guardar `.env.local` o `env.ts`. Un cambio de `PORT` o `HOST` pide volver a ejecutarlo.
 - Los errores dan el nombre de la variable, nunca su valor ni el mensaje del esquema.
+- Si `env.ts` falla al cargarse, devix tampoco muestra el error original, porque puede contener un valor. Los errores de sintaxis y de tipos aparecen con `tsc --noEmit`.
+- Si el fallo está en un archivo que `env.ts` importa, guarda también `env.ts` para que `devix dev` se recupere.
 
 ## Convenciones
 

@@ -1,3 +1,6 @@
+export const ENV_LOAD_ERROR =
+  'env.ts could not be loaded. Its error is hidden because it can contain the value of a variable.'
+
 type ValidationResult =
   | { value: unknown; issues?: undefined }
   | { issues: readonly { message: string }[] }

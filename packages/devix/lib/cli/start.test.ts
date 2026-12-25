@@ -25,6 +25,10 @@ function createBuiltProject(): string {
   return root
 }
 
+function writeEnvCheck(root: string, source: string): void {
+  writeFileSync(join(root, 'dist/server/env.js'), source)
+}
+
 async function occupyPort(): Promise<number> {
   const server = createServer()
   server.listen(0, HOST)
@@ -60,10 +64,7 @@ describe('start', () => {
 
   test('stops before listening when a server variable is not valid', async () => {
     const root = createBuiltProject()
-    writeFileSync(
-      join(root, 'dist/server/env.js'),
-      "export function findProblems() {\n  return ['DATABASE_URL: is missing']\n}\n",
-    )
+    writeEnvCheck(root, "export const findProblems = () => ['DATABASE_URL: is missing']\n")
 
     expect(await start(root)).toEqual({
       ok: false,
@@ -71,7 +72,20 @@ describe('start', () => {
     })
   })
 
-  test('uses the port and host of .env.local', async () => {
+  test.each([
+    ["throw new Error('example-secret')\n", /^env\.ts could not be loaded/],
+    ["import 'missing-example-package'\n", /^env\.ts imports a package that is not installed/],
+  ])('hides the original error of %o', async (source, message) => {
+    const root = createBuiltProject()
+    writeEnvCheck(root, source)
+
+    const result = await start(root)
+
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(message) as string })
+    expect(JSON.stringify(result)).not.toMatch(/example-secret|missing-example-package/)
+  })
+
+  test('uses the port of .env.local', async () => {
     const port = await occupyPort()
     vi.stubEnv('HOST', undefined)
     vi.stubEnv('PORT', undefined)

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { type RequestListener, type Server, createServer } from 'node:http'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { ENV_LOAD_ERROR } from '../shared/env-schema'
 import { createLocalEnv } from '../shared/local-env'
 import { DEFAULT_PORT } from '../shared/port'
 import type { CommandResult } from './command'
@@ -12,6 +13,8 @@ import { createGracefulShutdown } from './graceful-shutdown'
 const DEFAULT_HOST = '0.0.0.0'
 const SERVER_FILE = 'dist/server/node.js'
 const ENV_CHECK_FILE = 'dist/server/env.js'
+const MISSING_PACKAGE_ERROR =
+  'env.ts imports a package that is not installed. Add it to the dependencies of your project.'
 const SHUTDOWN_TIMEOUT_MS = 10_000
 
 interface BuiltServer {
@@ -22,18 +25,31 @@ interface BuiltEnvCheck {
   findProblems: (environment: NodeJS.ProcessEnv) => string[]
 }
 
+type EnvCheckResult = { ok: true; value: BuiltEnvCheck } | { ok: false; error: string }
+
+function hasErrorCode(error: unknown, code: string): boolean {
+  return error instanceof Error && 'code' in error && error.code === code
+}
+
+async function loadEnvCheck(file: string): Promise<EnvCheckResult> {
+  try {
+    return { ok: true, value: (await import(pathToFileURL(file).href)) as BuiltEnvCheck }
+  } catch (error: unknown) {
+    const missingPackage = hasErrorCode(error, 'ERR_MODULE_NOT_FOUND')
+    return { ok: false, error: missingPackage ? MISSING_PACKAGE_ERROR : ENV_LOAD_ERROR }
+  }
+}
+
 async function checkServerEnv(root: string): Promise<CommandResult> {
   const file = join(root, ENV_CHECK_FILE)
   if (!existsSync(file)) return { ok: true }
 
-  const { findProblems } = (await import(pathToFileURL(file).href)) as BuiltEnvCheck
-  const problems = findProblems(process.env)
+  const envCheck = await loadEnvCheck(file)
+  if (!envCheck.ok) return envCheck
+
+  const problems = envCheck.value.findProblems(process.env)
   if (problems.length === 0) return { ok: true }
   return { ok: false, error: `Invalid environment variables\n${problems.join('\n')}` }
-}
-
-function isPortInUse(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'EADDRINUSE'
 }
 
 async function listen(server: Server, port: number, host: string): Promise<CommandResult> {
@@ -41,7 +57,7 @@ async function listen(server: Server, port: number, host: string): Promise<Comma
   try {
     await once(server, 'listening')
   } catch (error: unknown) {
-    if (!isPortInUse(error)) throw error
+    if (!hasErrorCode(error, 'EADDRINUSE')) throw error
     return { ok: false, error: `Port ${port} is already in use. Set PORT to use another one.` }
   }
   return { ok: true }

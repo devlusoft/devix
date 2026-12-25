@@ -84,6 +84,9 @@ export default {
 }
 `
 
+const ENV_THAT_THROWS = `if (process.env.DATABASE_URL) throw new Error(process.env.DATABASE_URL)
+${ENV}`
+
 const PLAYGROUND_PAGE_WITH_ENV = 'app/(site)/contact'
 const APP_NAME = 'Tienda de ejemplo'
 const SECRET = 'example-secret'
@@ -196,11 +199,8 @@ function readBuild(project: string): string {
     .join('\n')
 }
 
-function assertBuildHidesSecret(project: string, databaseUrl: string): string {
-  const { status, stdout, stderr } = runDevix(project, 'build', {
-    PUBLIC_APP_NAME: APP_NAME,
-    DATABASE_URL: databaseUrl,
-  })
+function assertBuildHidesSecret(project: string, variables: NodeJS.ProcessEnv): string {
+  const { status, stdout, stderr } = runDevix(project, 'build', variables)
   const output = `${stdout}\n${stderr}`
 
   assert.equal(status, 0, output)
@@ -209,6 +209,31 @@ function assertBuildHidesSecret(project: string, databaseUrl: string): string {
   assert.ok(files.includes(APP_NAME), 'dist does not contain the value of PUBLIC_APP_NAME')
   assert.ok(!files.includes(SECRET), 'dist contains the value of DATABASE_URL')
   return output
+}
+
+function assertBuildReadsLocalEnv(project: string): void {
+  const localEnv = join(project, '.env.local')
+  writeFileSync(localEnv, `PUBLIC_APP_NAME=${APP_NAME}\nDATABASE_URL=${DATABASE_URL}\n`)
+  assertBuildHidesSecret(project, { PUBLIC_APP_NAME: undefined, DATABASE_URL: undefined })
+  rmSync(localEnv)
+}
+
+async function assertLoadErrorIsHidden(project: string): Promise<void> {
+  const envFile = join(project, 'env.ts')
+  const message = /env\.ts could not be loaded/
+  const variables = { PUBLIC_APP_NAME: APP_NAME, DATABASE_URL: SECRET }
+  writeFileSync(envFile, ENV_THAT_THROWS)
+
+  assertBuildHidesSecret(project, { ...variables, DATABASE_URL: undefined })
+  assertFails(project, 'start', message, variables)
+  assertFails(project, 'build', message, variables)
+
+  const checkPage = async (_server: ChildProcess, readOutput: () => string) => {
+    const html = await waitForPage(ORIGIN, 500, message)
+    assert.ok(!`${html}${readOutput()}`.includes(SECRET), 'devix dev shows the hidden error')
+  }
+  await withServer(project, 'dev', checkPage, variables)
+  writeFileSync(envFile, ENV)
 }
 
 async function assertStarts(project: string, variables: NodeJS.ProcessEnv): Promise<void> {
@@ -282,6 +307,17 @@ async function assertStartValidatesEnv(project: string): Promise<void> {
 
   writeFileSync(localEnv, `DATABASE_URL=${SECRET}\n`)
   await assertStarts(project, valid)
+
+  writeFileSync(localEnv, `HOST=${HOST}\nPORT=${PORT}\nDATABASE_URL=${DATABASE_URL}\n`)
+  const checkAddress = async (_server: ChildProcess, readOutput: () => string) => {
+    await waitForPage(`${ORIGIN}/example`, 200, new RegExp(APP_NAME))
+    assert.ok(readOutput().includes(`Listening on port ${PORT} at ${HOST}`))
+  }
+  await withServer(project, 'start', checkAddress, {
+    HOST: undefined,
+    PORT: undefined,
+    DATABASE_URL: undefined,
+  })
   rmSync(localEnv)
 }
 
@@ -293,13 +329,21 @@ async function assertEnvIsValidated(project: string): Promise<void> {
   writeFileSync(page, PAGE_WITH_CLIENT_ENV)
 
   assertFails(project, 'build', /PUBLIC_APP_NAME: is missing/, { PUBLIC_APP_NAME: undefined })
-  assert.match(assertBuildHidesSecret(project, SECRET), /DATABASE_URL: is not valid/)
-  assertBuildHidesSecret(project, DATABASE_URL)
+  const output = assertBuildHidesSecret(project, {
+    PUBLIC_APP_NAME: APP_NAME,
+    DATABASE_URL: SECRET,
+  })
+  assert.match(output, /DATABASE_URL: is not valid/)
+  assertBuildReadsLocalEnv(project)
   await assertStartValidatesEnv(project)
   await assertDevRecovers(project)
+  await assertLoadErrorIsHidden(project)
 
   writeFileSync(page, PAGE_WITH_SERVER_ENV)
-  assertFails(project, 'build', /app\/example\/page\.tsx/, { PUBLIC_APP_NAME: APP_NAME })
+  assertFails(project, 'build', /app\/example\/page\.tsx/, {
+    PUBLIC_APP_NAME: APP_NAME,
+    DATABASE_URL,
+  })
 
   writeFileSync(page, PAGE_WITH_CLIENT_ENV)
   writeFileSync(envFile, ENV.replace('PUBLIC_APP_NAME', 'VITE_APP_NAME'))

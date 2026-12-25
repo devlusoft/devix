@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { type RequestListener, type Server, createServer } from 'node:http'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { createLocalEnv } from '../shared/local-env'
 import { DEFAULT_PORT } from '../shared/port'
 import type { CommandResult } from './command'
 import { readServerAddress } from './server-address'
@@ -41,6 +42,8 @@ function exitOnSigterm(shutdown: () => Promise<boolean>): void {
 }
 
 export async function start(root: string): Promise<CommandResult> {
+  createLocalEnv(root, process.env).load()
+
   const address = readServerAddress(process.env)
   if (!address.ok) return address
 

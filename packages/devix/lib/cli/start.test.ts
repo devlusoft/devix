@@ -57,4 +57,17 @@ describe('start', () => {
       error: `Port ${port} is already in use. Set PORT to use another one.`,
     })
   })
+
+  test('uses the port and host of .env.local', async () => {
+    const port = await occupyPort()
+    vi.stubEnv('HOST', undefined)
+    vi.stubEnv('PORT', undefined)
+    const root = createBuiltProject()
+    writeFileSync(join(root, '.env.local'), `HOST=${HOST}\nPORT=${port}\n`)
+
+    expect(await start(root)).toEqual({
+      ok: false,
+      error: `Port ${port} is already in use. Set PORT to use another one.`,
+    })
+  })
 })

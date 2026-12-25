@@ -3,7 +3,9 @@ import type { UserConfig } from 'vite'
 type ViteBuildOptions = NonNullable<UserConfig['build']>
 type ViteServerOptions = NonNullable<UserConfig['server']>
 
-export interface ViteOptions extends Omit<UserConfig, 'root' | 'build' | 'server'> {
+type ReservedOptions = 'root' | 'envDir' | 'envPrefix'
+
+export interface ViteOptions extends Omit<UserConfig, ReservedOptions | 'build' | 'server'> {
   build?: Omit<ViteBuildOptions, 'outDir'>
   server?: Omit<ViteServerOptions, 'host' | 'port'>
 }

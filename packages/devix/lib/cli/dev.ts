@@ -1,10 +1,13 @@
 import { createServer } from 'vite'
+import { createLocalEnv } from '../shared/local-env'
 import { loadConfig } from '../vite/load-config'
 import { createViteConfig } from '../vite/vite-config'
 import type { CommandResult } from './command'
 import { readServerAddress } from './server-address'
 
 export async function dev(root: string): Promise<CommandResult> {
+  createLocalEnv(root, process.env).load()
+
   const config = await loadConfig(root)
   if (!config.ok) return config
 

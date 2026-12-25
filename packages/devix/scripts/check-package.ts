@@ -86,6 +86,7 @@ export default {
 
 const APP_NAME = 'Tienda de ejemplo'
 const SECRET = 'example-secret'
+const DATABASE_URL = `https://example.com/${SECRET}`
 
 const PAGE_WITH_CLIENT_ENV = `import { env } from 'virtual:solid-env/client'
 
@@ -178,10 +179,11 @@ function assertFails(
   message: RegExp,
   variables?: NodeJS.ProcessEnv,
 ): void {
-  const { status, stderr } = runDevix(project, command, variables)
+  const { status, stdout, stderr } = runDevix(project, command, variables)
 
   assert.equal(status, 1, `devix ${command} did not exit with code 1`)
   assert.match(stderr, message)
+  assert.ok(!`${stdout}${stderr}`.includes(SECRET), `devix ${command} printed a secret value`)
 }
 
 function readBuild(project: string): string {
@@ -207,7 +209,31 @@ function assertBuildHidesSecret(project: string, databaseUrl: string): string {
   return output
 }
 
-function assertBuildValidatesEnv(project: string): void {
+async function assertStarts(project: string, variables: NodeJS.ProcessEnv): Promise<void> {
+  const checkPage = () => waitForPage(`${ORIGIN}/example`, 200, new RegExp(APP_NAME))
+  await withServer(project, 'start', checkPage, variables)
+}
+
+async function assertStartValidatesEnv(project: string): Promise<void> {
+  const localEnv = join(project, '.env.local')
+  const missing = { DATABASE_URL: undefined }
+  const invalid = { DATABASE_URL: SECRET }
+  const valid = { DATABASE_URL }
+
+  assertFails(project, 'start', /DATABASE_URL: is missing/, missing)
+  assertFails(project, 'start', /DATABASE_URL: is not valid/, invalid)
+  await assertStarts(project, valid)
+
+  writeFileSync(localEnv, `DATABASE_URL=${DATABASE_URL}\n`)
+  await assertStarts(project, missing)
+  assertFails(project, 'start', /DATABASE_URL: is not valid/, invalid)
+
+  writeFileSync(localEnv, `DATABASE_URL=${SECRET}\n`)
+  await assertStarts(project, valid)
+  rmSync(localEnv)
+}
+
+async function assertEnvIsValidated(project: string): Promise<void> {
   const envFile = join(project, 'env.ts')
   const page = join(project, 'app/example/page.tsx')
   mkdirSync(dirname(page))
@@ -216,7 +242,8 @@ function assertBuildValidatesEnv(project: string): void {
 
   assertFails(project, 'build', /PUBLIC_APP_NAME: is missing/, { PUBLIC_APP_NAME: undefined })
   assert.match(assertBuildHidesSecret(project, SECRET), /DATABASE_URL: is not valid/)
-  assertBuildHidesSecret(project, `https://example.com/${SECRET}`)
+  assertBuildHidesSecret(project, DATABASE_URL)
+  await assertStartValidatesEnv(project)
 
   writeFileSync(page, PAGE_WITH_SERVER_ENV)
   assertFails(project, 'build', /app\/example\/page\.tsx/, { PUBLIC_APP_NAME: APP_NAME })
@@ -233,12 +260,13 @@ async function withServer(
   project: string,
   command: 'dev' | 'start',
   check: (server: ChildProcess) => Promise<void>,
+  variables: NodeJS.ProcessEnv = {},
 ): Promise<void> {
   const executable = join(project, 'node_modules', devix.name, 'bin/devix.js')
   await assert.rejects(fetch(ORIGIN, { method: 'HEAD' }), `${ORIGIN} is already in use`)
   const server = spawn(process.execPath, [executable, command], {
     cwd: project,
-    env: { ...process.env, HOST, PORT },
+    env: { ...process.env, HOST, PORT, ...variables },
     stdio: 'inherit',
   })
 
@@ -327,7 +355,7 @@ try {
     await assertPageChangesArePublished(project)
   })
 
-  assertBuildValidatesEnv(project)
+  await assertEnvIsValidated(project)
   pnpm(project, 'exec', 'devix', 'build')
   deploy(project, production)
   await withServer(production, 'start', async () => {

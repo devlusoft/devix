@@ -5,7 +5,7 @@ import solid from '@solidjs/vite-plugin'
 import { fileRoutes } from 'filesystem-routing/vite'
 import { type PluginOption, normalizePath } from 'vite'
 import { AppRoutes } from './app-routes'
-import { ENV_SCHEMA_FILE, hasEnvFile, writeEnvSchema } from './env-files'
+import { ENV_CHECK_FILE, ENV_SCHEMA_FILE, hasEnvFile, writeEnvFiles } from './env-files'
 import { writeRouteTypes } from './route-types'
 import { watchAppFiles } from './watch-app-files'
 
@@ -15,6 +15,7 @@ const SHARED_SOURCE = fileURLToPath(
 const GENERATED_DIRECTORY = '.devix'
 const APP_FILE = 'app.tsx'
 const ROUTER_FILE = 'router.ts'
+const BUILT_ENV_CHECK_FILE = 'env.js'
 const DOCUMENT = 'app/document.tsx'
 const ROUTES_MODULE = 'virtual:devix/routes'
 const PATHS_MODULE = '@devlusoft/devix/routes'
@@ -32,7 +33,16 @@ export function devix(root: string = process.cwd()): PluginOption[] {
         for (const file of [APP_FILE, ROUTER_FILE]) {
           copyFileSync(join(SHARED_SOURCE, file), join(generated, file))
         }
-        if (validatesEnv) writeEnvSchema(root, SHARED_SOURCE)
+        if (validatesEnv) writeEnvFiles(root, SHARED_SOURCE)
+      },
+      buildStart() {
+        const { name, mode } = this.environment
+        if (!validatesEnv || name !== 'ssr' || mode !== 'build') return
+        this.emitFile({
+          type: 'chunk',
+          id: normalizePath(join(root, ENV_CHECK_FILE)),
+          fileName: BUILT_ENV_CHECK_FILE,
+        })
       },
       configureServer(server) {
         watchAppFiles(server, root, ROUTES_MODULE)

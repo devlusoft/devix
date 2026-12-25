@@ -11,10 +11,25 @@ import { createGracefulShutdown } from './graceful-shutdown'
 
 const DEFAULT_HOST = '0.0.0.0'
 const SERVER_FILE = 'dist/server/node.js'
+const ENV_CHECK_FILE = 'dist/server/env.js'
 const SHUTDOWN_TIMEOUT_MS = 10_000
 
 interface BuiltServer {
   listener: RequestListener
+}
+
+interface BuiltEnvCheck {
+  findProblems: (environment: NodeJS.ProcessEnv) => string[]
+}
+
+async function checkServerEnv(root: string): Promise<CommandResult> {
+  const file = join(root, ENV_CHECK_FILE)
+  if (!existsSync(file)) return { ok: true }
+
+  const { findProblems } = (await import(pathToFileURL(file).href)) as BuiltEnvCheck
+  const problems = findProblems(process.env)
+  if (problems.length === 0) return { ok: true }
+  return { ok: false, error: `Invalid environment variables\n${problems.join('\n')}` }
 }
 
 function isPortInUse(error: unknown): boolean {
@@ -53,6 +68,9 @@ export async function start(root: string): Promise<CommandResult> {
   }
 
   process.env.NODE_ENV ??= 'production'
+  const environment = await checkServerEnv(root)
+  if (!environment.ok) return environment
+
   const { listener } = (await import(pathToFileURL(serverFile).href)) as BuiltServer
   const { port = DEFAULT_PORT, host = DEFAULT_HOST } = address.value
 

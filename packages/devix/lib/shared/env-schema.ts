@@ -65,3 +65,22 @@ export function hideValidatorMessages(schema: unknown): unknown {
     Object.entries(schema).map(([side, group]) => [side, hideGroupDetails(group)]),
   )
 }
+
+function findProblem(name: string, validator: unknown, value: unknown): string[] {
+  const props = standardProps(validator)
+  if (!props) return [`${name}: has no valid schema`]
+
+  const result = validateWithoutDetails(props, value)
+  if (result instanceof Promise) return [`${name}: needs a synchronous schema`]
+  return (result.issues ?? []).map(({ message }) => `${name}: ${message}`)
+}
+
+export function findServerProblems(
+  schema: unknown,
+  environment: Record<string, string | undefined>,
+): string[] {
+  if (!isRecord(schema) || !isRecord(schema.server)) return []
+  return Object.entries(schema.server).flatMap(([name, validator]) =>
+    findProblem(name, validator, environment[name]),
+  )
+}

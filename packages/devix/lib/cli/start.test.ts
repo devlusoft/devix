@@ -58,6 +58,19 @@ describe('start', () => {
     })
   })
 
+  test('stops before listening when a server variable is not valid', async () => {
+    const root = createBuiltProject()
+    writeFileSync(
+      join(root, 'dist/server/env.js'),
+      "export function findProblems() {\n  return ['DATABASE_URL: is missing']\n}\n",
+    )
+
+    expect(await start(root)).toEqual({
+      ok: false,
+      error: 'Invalid environment variables\nDATABASE_URL: is missing',
+    })
+  })
+
   test('uses the port and host of .env.local', async () => {
     const port = await occupyPort()
     vi.stubEnv('HOST', undefined)

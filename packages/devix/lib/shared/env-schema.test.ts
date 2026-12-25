@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { describe, expect, test } from 'vitest'
-import { hideValidatorMessages } from './env-schema'
+import { findServerProblems, hideValidatorMessages } from './env-schema'
 
 interface Validator {
   '~standard': { validate: (value: unknown) => unknown }
@@ -70,5 +70,31 @@ describe('hideValidatorMessages', () => {
     { shared: {} },
   ])('keeps %o so that the build reports its shape', (schema) => {
     expect(hideValidatorMessages(schema)).toEqual(schema)
+  })
+})
+
+describe('findServerProblems', () => {
+  const url = v.pipe(v.string(), v.url())
+
+  test('names every invalid server variable without its value', () => {
+    const schema = { server: { DATABASE_URL: url, CACHE_URL: url, API_URL: url } }
+    const environment = { CACHE_URL: 'example-secret', API_URL: 'https://example.com' }
+
+    expect(findServerProblems(schema, environment)).toEqual([
+      'DATABASE_URL: is missing',
+      'CACHE_URL: is not valid',
+    ])
+  })
+
+  test('ignores the client variables, which the build already fixed', () => {
+    expect(findServerProblems({ client: { PUBLIC_APP_NAME: v.string() } }, {})).toEqual([])
+  })
+
+  test('rejects an async schema instead of accepting its value', () => {
+    const accepted = createValidator((value) => Promise.resolve({ value }))
+
+    expect(findServerProblems({ server: { TOKEN: accepted } }, { TOKEN: 'example' })).toEqual([
+      'TOKEN: needs a synchronous schema',
+    ])
   })
 })

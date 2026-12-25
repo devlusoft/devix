@@ -4,6 +4,18 @@ devlusoft mantiene devix. Si encuentras un bug, abre un issue.
 
 Toda contribución entra por PR y se abre contra `next`.
 
+## Correr el playground
+
+`pnpm dev` y el build del playground necesitan sus variables de entorno. Copia los valores de ejemplo la primera vez:
+
+```bash
+cp apps/playground/.env.example apps/playground/.env.local
+pnpm build
+pnpm dev
+```
+
+Las pruebas no usan `.env.local`: definen sus propios valores.
+
 ## Para cerrar un PR
 
 - [ ] CI en verde

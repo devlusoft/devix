@@ -63,6 +63,14 @@ describe('parseConfig', () => {
       "vite.configFile: received 'vite.config.ts', expected no value, devix.config.ts replaces it",
     ],
     [
+      { envDir: 'config' },
+      "vite.envDir: received 'config', expected no value, devix reads .env.local from the project root",
+    ],
+    [
+      { envPrefix: 'APP_' },
+      "vite.envPrefix: received 'APP_', expected no value, devix always uses PUBLIC_",
+    ],
+    [
       { build: { outDir: 'build' } },
       "vite.build.outDir: received 'build', expected no value, devix always builds to dist",
     ],

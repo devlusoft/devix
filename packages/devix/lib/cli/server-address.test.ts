@@ -16,15 +16,21 @@ describe('readServerAddress', () => {
   test.each(['abc', '', '0', '65536', '0x10', '1e3', '80.5'])('rejects PORT=%o', (port) => {
     expect(readServerAddress({ PORT: port })).toEqual({
       ok: false,
-      error: `Invalid environment variables\nPORT: received '${port}', expected an integer from 1 to 65535`,
+      error: 'Invalid environment variables\nPORT: expected an integer from 1 to 65535',
     })
   })
 
-  test('rejects an empty HOST', () => {
-    expect(readServerAddress({ HOST: '' })).toEqual({
-      ok: false,
-      error:
-        "Invalid environment variables\nHOST: received '', expected a host name or an IP address",
-    })
+  test.each(['localhost', 'my_app.example.com', '0.0.0.0', '::'])('accepts HOST=%o', (host) => {
+    expect(readServerAddress({ HOST: host })).toEqual({ ok: true, value: { host } })
   })
+
+  test.each(['', 'localhost:4000', 'localhostTOKEN=example-secret'])(
+    'rejects HOST=%o without repeating it',
+    (host) => {
+      expect(readServerAddress({ HOST: host })).toEqual({
+        ok: false,
+        error: 'Invalid environment variables\nHOST: expected a host name or an IP address',
+      })
+    },
+  )
 })

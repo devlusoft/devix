@@ -13,7 +13,7 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "test": "pnpm --filter @devlusoft/devix test",
-    "test:browser": "pnpm build && pnpm --filter playground build && pnpm --filter playground test:browser",
+    "test:browser": "pnpm build && pnpm --filter playground build:test && pnpm --filter playground test:browser",
     "test:package": "pnpm build && pnpm --filter @devlusoft/devix test:package"
   },
   "devDependencies": {

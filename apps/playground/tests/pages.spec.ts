@@ -10,6 +10,7 @@ const PAGES = [
   { url: '/docs', heading: 'Documentos' },
   { url: '/docs/a/b/c', heading: 'Documento a/b/c' },
   { url: '/about', heading: 'Acerca de devix' },
+  { url: '/contact', heading: 'Contacto de Tienda de ejemplo' },
 ]
 
 function collectConsoleProblems(page: Page): string[] {

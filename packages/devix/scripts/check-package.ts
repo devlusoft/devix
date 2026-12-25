@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   realpathSync,
   rmSync,
@@ -22,6 +23,7 @@ const PLAYGROUND = fileURLToPath(new URL('../../../apps/playground/', import.met
 const HOST = '127.0.0.1'
 const PORT = '4173'
 const ORIGIN = `http://${HOST}:${PORT}`
+const COMMAND_TIMEOUT_MS = 60_000
 
 const CONFIG_WITH_PLUGIN = `import { defineConfig } from '@devlusoft/devix/config'
 
@@ -63,6 +65,52 @@ const PAGE_WITHOUT_DEFAULT_EXPORT = `export function ExamplePage() {
 }
 `
 
+const ENV = `const url = {
+  '~standard': {
+    validate: (value) =>
+      URL.canParse(value) ? { value } : { issues: [{ message: 'Invalid URL: ' + value }] },
+  },
+}
+
+const text = {
+  '~standard': {
+    validate: (value) => (value ? { value } : { issues: [{ message: 'Invalid text: ' + value }] }),
+  },
+}
+
+export default {
+  server: { DATABASE_URL: url },
+  client: { PUBLIC_APP_NAME: text },
+}
+`
+
+const ENV_THAT_THROWS = `if (process.env.DATABASE_URL) throw new Error(process.env.DATABASE_URL)
+${ENV}`
+
+const ENV_WITH_GETTER = ENV.replace(
+  'server: { DATABASE_URL: url }',
+  'get server() { throw new Error(process.env.DATABASE_URL) }',
+)
+
+const PLAYGROUND_PAGE_WITH_ENV = 'app/(site)/contact'
+const APP_NAME = 'Tienda de ejemplo'
+const SECRET = 'example-secret'
+const DATABASE_URL = `https://example.com/${SECRET}`
+
+const PAGE_WITH_CLIENT_ENV = `import { env } from 'virtual:solid-env/client'
+
+export default function ExamplePage() {
+  return <h1>{env.PUBLIC_APP_NAME}</h1>
+}
+`
+
+const PAGE_WITH_SERVER_ENV = `import { env } from 'virtual:solid-env/server'
+
+export default function ExamplePage() {
+  return <h1>{env.DATABASE_URL}</h1>
+}
+`
+
 function pnpm(cwd: string, ...args: string[]): void {
   execFileSync('pnpm', args, { cwd, stdio: 'inherit' })
 }
@@ -80,6 +128,7 @@ function createProject(project: string): void {
   pnpm(project, 'add', '--save-exact', './devix.tgz', ...peers)
   pnpm(project, 'add', '--save-dev', '--save-exact', `vite@${vite}`)
   cpSync(join(PLAYGROUND, 'app'), join(project, 'app'), { recursive: true })
+  rmSync(join(project, PLAYGROUND_PAGE_WITH_ENV), { recursive: true })
   writeFileSync(join(project, 'devix.config.ts'), CONFIG_WITH_PLUGIN)
 }
 
@@ -124,35 +173,218 @@ async function waitUntilListening(): Promise<void> {
   throw new Error('devix did not start listening within 10 seconds')
 }
 
-function assertFails(project: string, command: string, message: RegExp): void {
+function runDevix(project: string, command: string, variables: NodeJS.ProcessEnv = {}) {
   const executable = join(project, 'node_modules', devix.name, 'bin/devix.js')
-  const { status, stderr } = spawnSync(process.execPath, [executable, command], {
+  return spawnSync(process.execPath, [executable, command], {
     cwd: project,
-    env: { ...process.env, HOST, PORT },
+    env: { ...process.env, HOST, PORT, ...variables },
     encoding: 'utf8',
-    timeout: 10_000,
+    timeout: COMMAND_TIMEOUT_MS,
   })
+}
+
+function assertFails(
+  project: string,
+  command: string,
+  message: RegExp,
+  variables?: NodeJS.ProcessEnv,
+): void {
+  const { status, stdout, stderr } = runDevix(project, command, variables)
 
   assert.equal(status, 1, `devix ${command} did not exit with code 1`)
   assert.match(stderr, message)
+  assert.ok(!`${stdout}${stderr}`.includes(SECRET), `devix ${command} printed a secret value`)
+}
+
+function readBuild(project: string): string {
+  const dist = join(project, 'dist')
+  return readdirSync(dist, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
+    .join('\n')
+}
+
+function assertBuildHidesSecret(project: string, variables: NodeJS.ProcessEnv): string {
+  const { status, stdout, stderr } = runDevix(project, 'build', variables)
+  const output = `${stdout}\n${stderr}`
+
+  assert.equal(status, 0, output)
+  assert.ok(!output.includes(SECRET), 'devix build printed the value of DATABASE_URL')
+  const files = readBuild(project)
+  assert.ok(files.includes(APP_NAME), 'dist does not contain the value of PUBLIC_APP_NAME')
+  assert.ok(!files.includes(SECRET), 'dist contains the value of DATABASE_URL')
+  return output
+}
+
+function assertBuildReadsLocalEnv(project: string): void {
+  const localEnv = join(project, '.env.local')
+  writeFileSync(localEnv, `PUBLIC_APP_NAME=${APP_NAME}\nDATABASE_URL=${DATABASE_URL}\n`)
+  assertBuildHidesSecret(project, { PUBLIC_APP_NAME: undefined, DATABASE_URL: undefined })
+  rmSync(localEnv)
+}
+
+async function assertLoadErrorIsHidden(project: string): Promise<void> {
+  const envFile = join(project, 'env.ts')
+  const message = /env\.ts could not be loaded/
+  const variables = { PUBLIC_APP_NAME: APP_NAME, DATABASE_URL: SECRET }
+  writeFileSync(envFile, ENV_THAT_THROWS)
+
+  assertBuildHidesSecret(project, { ...variables, DATABASE_URL: undefined })
+  assertFails(project, 'start', message, variables)
+  assertFails(project, 'build', message, variables)
+
+  const checkPage = async (_server: ChildProcess, readOutput: () => string) => {
+    const html = await waitForPage(ORIGIN, 500, message)
+    assert.ok(!`${html}${readOutput()}`.includes(SECRET), 'devix dev shows the hidden error')
+  }
+  await withServer(project, 'dev', checkPage, variables)
+
+  writeFileSync(envFile, ENV_WITH_GETTER)
+  assertFails(project, 'build', message, variables)
+  writeFileSync(envFile, ENV)
+}
+
+async function assertStarts(project: string, variables: NodeJS.ProcessEnv): Promise<void> {
+  const checkPage = async () => {
+    await waitForPage(`${ORIGIN}/example`, 200, new RegExp(APP_NAME))
+  }
+  await withServer(project, 'start', checkPage, variables)
+}
+
+async function assertDevRecovers(project: string): Promise<void> {
+  const envFile = join(project, 'env.ts')
+  const localEnv = join(project, '.env.local')
+  const examplePage = `${ORIGIN}/example`
+  const writeVariables = (appName: string, databaseUrl: string) =>
+    writeFileSync(
+      localEnv,
+      `PORT=${PORT}\nPUBLIC_APP_NAME=${appName}\nDATABASE_URL=${databaseUrl}\n`,
+    )
+
+  const assertPage = async (url: string, status: number, content: RegExp) => {
+    const html = await waitForPage(url, status, content)
+    assert.ok(!html.includes(SECRET), `${url} shows the value of DATABASE_URL`)
+  }
+
+  const checkRecovery = async (_server: ChildProcess, readOutput: () => string) => {
+    await assertPage(examplePage, 500, /DATABASE_URL: is not valid/)
+    await assertPage(ORIGIN, 500, /DATABASE_URL: is not valid/)
+
+    writeVariables(APP_NAME, DATABASE_URL)
+    await assertPage(examplePage, 200, new RegExp(APP_NAME))
+
+    writeVariables('Otra tienda', DATABASE_URL)
+    await assertPage(examplePage, 200, /Otra tienda/)
+
+    rmSync(localEnv)
+    await assertPage(ORIGIN, 500, /PUBLIC_APP_NAME: is missing/)
+
+    rmSync(envFile)
+    await assertPage(ORIGIN, 200, /Manzanas: 0/)
+
+    writeVariables(APP_NAME, DATABASE_URL)
+    writeFileSync(envFile, ENV)
+    await assertPage(examplePage, 200, new RegExp(APP_NAME))
+
+    assert.match(readOutput(), /DATABASE_URL: is not valid/)
+    assert.ok(!readOutput().includes(SECRET), 'devix dev printed the value of DATABASE_URL')
+  }
+
+  writeVariables(APP_NAME, SECRET)
+  await withServer(project, 'dev', checkRecovery, {
+    PORT: undefined,
+    PUBLIC_APP_NAME: undefined,
+    DATABASE_URL: undefined,
+  })
+  rmSync(localEnv)
+}
+
+async function assertStartValidatesEnv(project: string): Promise<void> {
+  const localEnv = join(project, '.env.local')
+  const missing = { DATABASE_URL: undefined }
+  const invalid = { DATABASE_URL: SECRET }
+  const valid = { DATABASE_URL }
+
+  assertFails(project, 'start', /DATABASE_URL: is missing/, missing)
+  assertFails(project, 'start', /DATABASE_URL: is not valid/, invalid)
+  await assertStarts(project, valid)
+
+  writeFileSync(localEnv, `DATABASE_URL=${DATABASE_URL}\n`)
+  await assertStarts(project, missing)
+  assertFails(project, 'start', /DATABASE_URL: is not valid/, invalid)
+
+  writeFileSync(localEnv, `DATABASE_URL=${SECRET}\n`)
+  await assertStarts(project, valid)
+
+  writeFileSync(localEnv, `HOST=${HOST}\nPORT=${PORT}\nDATABASE_URL=${DATABASE_URL}\n`)
+  const checkAddress = async (_server: ChildProcess, readOutput: () => string) => {
+    await waitForPage(`${ORIGIN}/example`, 200, new RegExp(APP_NAME))
+    assert.ok(readOutput().includes(`Listening on port ${PORT} at ${HOST}`))
+  }
+  await withServer(project, 'start', checkAddress, {
+    HOST: undefined,
+    PORT: undefined,
+    DATABASE_URL: undefined,
+  })
+  rmSync(localEnv)
+}
+
+async function assertEnvIsValidated(project: string): Promise<void> {
+  const envFile = join(project, 'env.ts')
+  const page = join(project, 'app/example/page.tsx')
+  mkdirSync(dirname(page))
+  writeFileSync(envFile, ENV)
+  writeFileSync(page, PAGE_WITH_CLIENT_ENV)
+
+  assertFails(project, 'build', /PUBLIC_APP_NAME: is missing/, { PUBLIC_APP_NAME: undefined })
+  const output = assertBuildHidesSecret(project, {
+    PUBLIC_APP_NAME: APP_NAME,
+    DATABASE_URL: SECRET,
+  })
+  assert.match(output, /DATABASE_URL: is not valid/)
+  assertBuildReadsLocalEnv(project)
+  await assertStartValidatesEnv(project)
+  await assertDevRecovers(project)
+  await assertLoadErrorIsHidden(project)
+
+  writeFileSync(page, PAGE_WITH_SERVER_ENV)
+  assertFails(project, 'build', /app\/example\/page\.tsx/, {
+    PUBLIC_APP_NAME: APP_NAME,
+    DATABASE_URL,
+  })
+
+  writeFileSync(page, PAGE_WITH_CLIENT_ENV)
+  writeFileSync(envFile, ENV.replace('PUBLIC_APP_NAME', 'VITE_APP_NAME'))
+  assertFails(project, 'build', /VITE_APP_NAME.*PUBLIC_/, { VITE_APP_NAME: APP_NAME })
+
+  rmSync(envFile)
+  rmSync(dirname(page), { recursive: true })
 }
 
 async function withServer(
   project: string,
   command: 'dev' | 'start',
-  check: (server: ChildProcess) => Promise<void>,
+  check: (server: ChildProcess, readOutput: () => string) => Promise<void>,
+  variables: NodeJS.ProcessEnv = {},
 ): Promise<void> {
   const executable = join(project, 'node_modules', devix.name, 'bin/devix.js')
   await assert.rejects(fetch(ORIGIN, { method: 'HEAD' }), `${ORIGIN} is already in use`)
   const server = spawn(process.execPath, [executable, command], {
     cwd: project,
-    env: { ...process.env, HOST, PORT },
-    stdio: 'inherit',
+    env: { ...process.env, HOST, PORT, ...variables },
+    stdio: ['ignore', 'pipe', 'pipe'],
   })
+  let output = ''
+  for (const stream of [server.stdout, server.stderr]) {
+    stream.setEncoding('utf8').on('data', (text: string) => {
+      output += text
+      process.stdout.write(text)
+    })
+  }
 
   try {
     await waitUntilListening()
-    await check(server)
+    await check(server, () => output)
   } finally {
     if (server.exitCode === null && server.signalCode === null) {
       const exited = once(server, 'exit')
@@ -167,13 +399,21 @@ async function assertPluginRan(): Promise<void> {
   assert.equal(await response.text(), 'from the plugin')
 }
 
-async function waitForPage(url: string, status: number, content: RegExp): Promise<void> {
+async function fetchPage(url: string): Promise<{ status: number; html: string } | undefined> {
+  try {
+    const response = await fetch(url)
+    return { status: response.status, html: await response.text() }
+  } catch {
+    return undefined
+  }
+}
+
+async function waitForPage(url: string, status: number, content: RegExp): Promise<string> {
   let received = ''
   for (let attempt = 0; attempt < 100; attempt++) {
-    const response = await fetch(url)
-    const html = await response.text()
-    if (response.status === status && content.test(html)) return
-    received = `${response.status}\n${html}`
+    const page = await fetchPage(url)
+    if (page?.status === status && content.test(page.html)) return page.html
+    received = page ? `${page.status}\n${page.html}` : 'no response'
     await setTimeout(100)
   }
   throw new Error(`${url} did not respond ${status} with ${content}. Last response: ${received}`)
@@ -235,6 +475,7 @@ try {
     await assertPageChangesArePublished(project)
   })
 
+  await assertEnvIsValidated(project)
   pnpm(project, 'exec', 'devix', 'build')
   deploy(project, production)
   await withServer(production, 'start', async () => {

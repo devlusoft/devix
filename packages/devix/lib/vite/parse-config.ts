@@ -26,6 +26,8 @@ const viteSchema = v.looseObject(
   {
     root: reserved('devix uses the directory where it runs'),
     configFile: reserved('devix.config.ts replaces it'),
+    envDir: reserved('devix reads .env.local from the project root'),
+    envPrefix: reserved('devix always uses PUBLIC_'),
     build: v.optional(
       v.looseObject({ outDir: reserved('devix always builds to dist') }, 'an object'),
     ),

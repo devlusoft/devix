@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   realpathSync,
   rmSync,
@@ -22,6 +23,7 @@ const PLAYGROUND = fileURLToPath(new URL('../../../apps/playground/', import.met
 const HOST = '127.0.0.1'
 const PORT = '4173'
 const ORIGIN = `http://${HOST}:${PORT}`
+const COMMAND_TIMEOUT_MS = 60_000
 
 const CONFIG_WITH_PLUGIN = `import { defineConfig } from '@devlusoft/devix/config'
 
@@ -60,6 +62,42 @@ const EXAMPLE_PAGE = `export default function ExamplePage() {
 
 const PAGE_WITHOUT_DEFAULT_EXPORT = `export function ExamplePage() {
   return <h1>Ejemplo</h1>
+}
+`
+
+const ENV = `const url = {
+  '~standard': {
+    validate: (value) =>
+      URL.canParse(value) ? { value } : { issues: [{ message: 'Invalid URL: ' + value }] },
+  },
+}
+
+const text = {
+  '~standard': {
+    validate: (value) => (value ? { value } : { issues: [{ message: 'Invalid text: ' + value }] }),
+  },
+}
+
+export default {
+  server: { DATABASE_URL: url },
+  client: { PUBLIC_APP_NAME: text },
+}
+`
+
+const APP_NAME = 'Tienda de ejemplo'
+const SECRET = 'example-secret'
+
+const PAGE_WITH_CLIENT_ENV = `import { env } from 'virtual:solid-env/client'
+
+export default function ExamplePage() {
+  return <h1>{env.PUBLIC_APP_NAME}</h1>
+}
+`
+
+const PAGE_WITH_SERVER_ENV = `import { env } from 'virtual:solid-env/server'
+
+export default function ExamplePage() {
+  return <h1>{env.DATABASE_URL}</h1>
 }
 `
 
@@ -124,17 +162,71 @@ async function waitUntilListening(): Promise<void> {
   throw new Error('devix did not start listening within 10 seconds')
 }
 
-function assertFails(project: string, command: string, message: RegExp): void {
+function runDevix(project: string, command: string, variables: NodeJS.ProcessEnv = {}) {
   const executable = join(project, 'node_modules', devix.name, 'bin/devix.js')
-  const { status, stderr } = spawnSync(process.execPath, [executable, command], {
+  return spawnSync(process.execPath, [executable, command], {
     cwd: project,
-    env: { ...process.env, HOST, PORT },
+    env: { ...process.env, HOST, PORT, ...variables },
     encoding: 'utf8',
-    timeout: 10_000,
+    timeout: COMMAND_TIMEOUT_MS,
   })
+}
+
+function assertFails(
+  project: string,
+  command: string,
+  message: RegExp,
+  variables?: NodeJS.ProcessEnv,
+): void {
+  const { status, stderr } = runDevix(project, command, variables)
 
   assert.equal(status, 1, `devix ${command} did not exit with code 1`)
   assert.match(stderr, message)
+}
+
+function readBuild(project: string): string {
+  const dist = join(project, 'dist')
+  return readdirSync(dist, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
+    .join('\n')
+}
+
+function assertBuildHidesSecret(project: string, databaseUrl: string): string {
+  const { status, stdout, stderr } = runDevix(project, 'build', {
+    PUBLIC_APP_NAME: APP_NAME,
+    DATABASE_URL: databaseUrl,
+  })
+  const output = `${stdout}\n${stderr}`
+
+  assert.equal(status, 0, output)
+  assert.ok(!output.includes(SECRET), 'devix build printed the value of DATABASE_URL')
+  const files = readBuild(project)
+  assert.ok(files.includes(APP_NAME), 'dist does not contain the value of PUBLIC_APP_NAME')
+  assert.ok(!files.includes(SECRET), 'dist contains the value of DATABASE_URL')
+  return output
+}
+
+function assertBuildValidatesEnv(project: string): void {
+  const envFile = join(project, 'env.ts')
+  const page = join(project, 'app/example/page.tsx')
+  mkdirSync(dirname(page))
+  writeFileSync(envFile, ENV)
+  writeFileSync(page, PAGE_WITH_CLIENT_ENV)
+
+  assertFails(project, 'build', /PUBLIC_APP_NAME: is missing/, { PUBLIC_APP_NAME: undefined })
+  assert.match(assertBuildHidesSecret(project, SECRET), /DATABASE_URL: is not valid/)
+  assertBuildHidesSecret(project, `https://example.com/${SECRET}`)
+
+  writeFileSync(page, PAGE_WITH_SERVER_ENV)
+  assertFails(project, 'build', /app\/example\/page\.tsx/, { PUBLIC_APP_NAME: APP_NAME })
+
+  writeFileSync(page, PAGE_WITH_CLIENT_ENV)
+  writeFileSync(envFile, ENV.replace('PUBLIC_APP_NAME', 'VITE_APP_NAME'))
+  assertFails(project, 'build', /VITE_APP_NAME.*PUBLIC_/, { VITE_APP_NAME: APP_NAME })
+
+  rmSync(envFile)
+  rmSync(dirname(page), { recursive: true })
 }
 
 async function withServer(
@@ -235,6 +327,7 @@ try {
     await assertPageChangesArePublished(project)
   })
 
+  assertBuildValidatesEnv(project)
   pnpm(project, 'exec', 'devix', 'build')
   deploy(project, production)
   await withServer(production, 'start', async () => {
